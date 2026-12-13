@@ -1,0 +1,52 @@
+const rawBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+export const API_BASE_URL = rawBaseUrl.replace(/\/+$/, '');
+
+// Public Razorpay Key ID only — never store the secret in frontend code.
+export const RAZORPAY_KEY_ID = import.meta.env.VITE_RAZORPAY_KEY_ID || '';
+
+// Toggle mock mode via VITE_USE_MOCK=true when backend is not running yet
+export const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
+
+export const ENDPOINTS = {
+  AUTH: {
+    REGISTER: '/api/auth/register',
+    LOGIN: '/api/auth/login',
+    ME: '/api/auth/me',
+  },
+  VENDORS: {
+    LIST: '/api/vendors',
+    BY_ID: (id) => `/api/vendors/${encodeURIComponent(id)}`,
+  },
+  PRODUCTS: {
+    BY_FIRM: (firmId) => `/api/products/${encodeURIComponent(firmId)}`,
+  },
+  ORDERS: {
+    CREATE: '/api/orders',
+    MY_ORDERS: '/api/orders/my',
+    BY_ID: (orderId) => `/api/orders/${encodeURIComponent(orderId)}`,
+    CANCEL: (orderId) => `/api/orders/${encodeURIComponent(orderId)}/cancel`,
+    SWITCH_TO_COD: (orderId) => `/api/orders/${encodeURIComponent(orderId)}/payment-method`,
+  },
+  PAYMENT: {
+    VERIFY: '/api/payment/verify',
+    RETRY: '/api/payment/retry',
+  },
+};
+
+/**
+ * Resolves a backend image reference into a loadable URL.
+ * Supports full URLs (http/https), local /assets paths, data URLs, and relative filenames.
+ */
+export function resolveImageUrl(image) {
+  if (!image || typeof image !== 'string') return '';
+  const trimmed = image.trim();
+  if (!trimmed) return '';
+  if (/^(https?:)?\/\//i.test(trimmed) || trimmed.startsWith('data:') || trimmed.startsWith('/assets/')) {
+    return trimmed;
+  }
+  const cleanFile = trimmed.replace(/^\/+/, '');
+  if (cleanFile.startsWith('uploads/')) {
+    return `${API_BASE_URL}/${cleanFile}`;
+  }
+  return `${API_BASE_URL}/uploads/${cleanFile}`;
+}

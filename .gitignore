@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+.env.local
+.env.*.local
+coverage/
+playwright-report/
+test-results/
+e2e/screenshots/
+*.log
+.DS_Store
+.aistudio/
