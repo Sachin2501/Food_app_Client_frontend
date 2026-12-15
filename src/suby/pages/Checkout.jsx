@@ -17,10 +17,7 @@ import FoodImage from '../../components/FoodImage';
 import FeeBreakdown from '../../components/FeeBreakdown';
 import apiClient from '../../api/client';
 
-const MockRazorpayModal =
-  import.meta.env.VITE_USE_MOCK === 'true'
-    ? lazy(() => import('../../components/MockRazorpayModal'))
-    : null;
+const MockRazorpayModal = null;
 import { ENDPOINTS, USE_MOCK } from '../../api/endpoints';
 import { invalidateCache } from '../../api/dataCache';
 import { unwrapApiResponse, normalizeOrder, extractErrorMessage } from '../../api/adapters';

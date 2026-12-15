@@ -72,22 +72,12 @@ export function setStoredToken(token) {
   }
 }
 
-// Dynamically import mock.js ONLY when VITE_USE_MOCK=true so Vite tree-shakes it out of production builds
-const mockAdapter =
-  import.meta.env.VITE_USE_MOCK === 'true'
-    ? async (config) => {
-        const { mockAxiosAdapter } = await import('./mock');
-        return mockAxiosAdapter(config);
-      }
-    : undefined;
-
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
   timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
   },
-  ...(mockAdapter ? { adapter: mockAdapter } : {}),
 });
 
 // Request interceptor: attach JWT token + schedule slow cold-start indicator
