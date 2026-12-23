@@ -41,7 +41,7 @@ export default function FoodImage({
         aria-label={alt}
         className={`flex flex-col items-center justify-center gap-2 bg-stone-100 p-4 text-center text-stone-500 dark:bg-stone-800 dark:text-stone-400 ${className}`}
       >
-        <UtensilsCrossed className="h-6 w-6 text-stone-400 dark:text-stone-500" aria-hidden="true" />
+        <UtensilsCrossed className="h-6 w-6 text-stone-500 dark:text-stone-400" aria-hidden="true" />
         {(fallbackTitle || alt) && (
           <span className="line-clamp-2 max-w-[14ch] text-xs font-bold">
             {fallbackTitle || alt}

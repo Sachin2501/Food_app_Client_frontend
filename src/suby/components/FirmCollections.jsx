@@ -112,7 +112,7 @@ const FirmCollections = () => {
         </div>
       ) : filteredVendors.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-xl border border-stone-200 bg-white px-6 py-12 text-center dark:border-stone-700 dark:bg-stone-900">
-          <SearchX className="h-10 w-10 text-stone-400" aria-hidden="true" />
+          <SearchX className="h-10 w-10 text-stone-500 dark:text-stone-400" aria-hidden="true" />
           <p className="mt-3 text-base font-bold text-stone-900 dark:text-stone-100">
             {vendors.length === 0
               ? 'No restaurants found yet'

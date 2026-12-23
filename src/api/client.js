@@ -164,7 +164,10 @@ apiClient.interceptors.response.use(
     const requestUrl = config?.url || '';
     const isAuthAttempt =
       requestUrl.includes(ENDPOINTS.AUTH.LOGIN) ||
-      requestUrl.includes(ENDPOINTS.AUTH.REGISTER);
+      requestUrl.includes(ENDPOINTS.AUTH.REGISTER) ||
+      requestUrl.includes(ENDPOINTS.AUTH.FORGOT_PASSWORD) ||
+      requestUrl.includes(ENDPOINTS.AUTH.RESET_PASSWORD) ||
+      requestUrl.includes(ENDPOINTS.AUTH.CHANGE_PASSWORD);
 
     if (status === 401 && !isAuthAttempt) {
       setStoredToken('');

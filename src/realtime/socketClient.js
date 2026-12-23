@@ -1,4 +1,4 @@
-import { API_BASE_URL, USE_MOCK } from '../api/endpoints';
+import { API_BASE_URL } from '../api/endpoints';
 import { poller } from './poller';
 
 export const HIDDEN_DISCONNECT_MS = 60_000;
@@ -12,7 +12,6 @@ let hasConnectedOnce = false;
 let disconnectedByHiddenTab = false;
 let hiddenDisconnectTimer = null;
 let visibilityAttached = false;
-let testSocketFactory = null;
 let connectionEpoch = 0;
 
 /**
@@ -80,20 +79,11 @@ function teardownSocket() {
 }
 
 async function loadIoFactory() {
-  if (typeof testSocketFactory === 'function') {
-    return testSocketFactory;
-  }
   const mod = await import('socket.io-client');
   return mod.io || mod.default;
 }
 
 async function connectSocket() {
-  // Never open live network sockets in mock mode (unless unit tests inject a mock factory)
-  if (USE_MOCK && typeof testSocketFactory !== 'function') {
-    poller.setSocketConnected(false);
-    return;
-  }
-
   if (!isActiveDemand) return;
   if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
     return;
@@ -259,19 +249,5 @@ export const socketClient = {
     };
   },
 };
-
-if (import.meta.env.MODE === 'test' || import.meta.env.VITE_USE_MOCK === 'true') {
-  socketClient.emitMockEvent = (eventName, payload = {}) => {
-    emitEvent(eventName, payload);
-  };
-  socketClient.setSocketFactoryForTests = (factory) => {
-    testSocketFactory = factory;
-  };
-  socketClient.resetForTests = () => {
-    socketClient.disconnect();
-    listeners.clear();
-    testSocketFactory = null;
-  };
-}
 
 export default socketClient;

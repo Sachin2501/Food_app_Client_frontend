@@ -17,6 +17,9 @@ const Dashboard = lazy(() => import('./suby/pages/Dashboard'));
 const Checkout = lazy(() => import('./suby/pages/Checkout'));
 const OrderSuccess = lazy(() => import('./suby/pages/OrderSuccess'));
 const Orders = lazy(() => import('./suby/pages/Orders'));
+const ForgotPasswordPage = lazy(() => import('./suby/pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./suby/pages/ResetPasswordPage'));
+const AccountPage = lazy(() => import('./suby/pages/AccountPage'));
 const NotFound = lazy(() => import('./suby/pages/NotFound'));
 
 function RouteFallback() {
@@ -58,6 +61,16 @@ const App = () => {
             <Route path="/products/:firmId/:firmName" element={<ProductMenu />} />
             <Route path="/register" element={<Register />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route
+              path="/account"
+              element={
+                <ProtectedRoute>
+                  <AccountPage />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/dashboard"
               element={

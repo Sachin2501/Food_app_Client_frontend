@@ -4,14 +4,14 @@ export const API_BASE_URL = rawBaseUrl.replace(/\/+$/, '');
 // Public Razorpay Key ID only — never store the secret in frontend code.
 export const RAZORPAY_KEY_ID = import.meta.env.VITE_RAZORPAY_KEY_ID || '';
 
-// Toggle mock mode via VITE_USE_MOCK=true when backend is not running yet
-export const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
-
 export const ENDPOINTS = {
   AUTH: {
     REGISTER: '/api/auth/register',
     LOGIN: '/api/auth/login',
     ME: '/api/auth/me',
+    FORGOT_PASSWORD: '/api/auth/forgot-password',
+    RESET_PASSWORD: '/api/auth/reset-password',
+    CHANGE_PASSWORD: '/api/auth/change-password',
   },
   VENDORS: {
     LIST: '/api/vendors',

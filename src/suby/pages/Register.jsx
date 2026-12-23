@@ -375,7 +375,7 @@ const Register = () => {
                       className={`h-3.5 w-3.5 shrink-0 ${
                         passwordAssessment.checks.minLength
                           ? 'text-emerald-700 dark:text-emerald-400'
-                          : 'text-stone-400 dark:text-stone-500'
+                          : 'text-stone-500 dark:text-stone-400'
                       }`}
                       aria-hidden="true"
                     />
@@ -386,7 +386,7 @@ const Register = () => {
                       className={`h-3.5 w-3.5 shrink-0 ${
                         passwordAssessment.checks.hasLettersAndNumbers
                           ? 'text-emerald-700 dark:text-emerald-400'
-                          : 'text-stone-400 dark:text-stone-500'
+                          : 'text-stone-500 dark:text-stone-400'
                       }`}
                       aria-hidden="true"
                     />
@@ -397,7 +397,7 @@ const Register = () => {
                       className={`h-3.5 w-3.5 shrink-0 ${
                         formData.password.length > 0 && passwordAssessment.checks.notCommon
                           ? 'text-emerald-700 dark:text-emerald-400'
-                          : 'text-stone-400 dark:text-stone-500'
+                          : 'text-stone-500 dark:text-stone-400'
                       }`}
                       aria-hidden="true"
                     />

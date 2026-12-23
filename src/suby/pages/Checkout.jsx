@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -16,9 +16,7 @@ import PageTransition from '../../components/PageTransition';
 import FoodImage from '../../components/FoodImage';
 import FeeBreakdown from '../../components/FeeBreakdown';
 import apiClient from '../../api/client';
-
-const MockRazorpayModal = null;
-import { ENDPOINTS, USE_MOCK } from '../../api/endpoints';
+import { ENDPOINTS } from '../../api/endpoints';
 import { invalidateCache } from '../../api/dataCache';
 import { unwrapApiResponse, normalizeOrder, extractErrorMessage } from '../../api/adapters';
 import { formatCurrency } from '../../config/fees';
@@ -102,7 +100,6 @@ const Checkout = () => {
   // Stores an order created on backend if Razorpay payment fails/cancels so Retry never duplicates orders
   const [pendingPaymentOrder, setPendingPaymentOrder] = useState(null);
   const [paymentIssue, setPaymentIssue] = useState('');
-  const [mockRazorpaySession, setMockRazorpaySession] = useState(null);
 
   const submitLockRef = useRef(false);
   const orderCompletedRef = useRef(false);
@@ -200,15 +197,6 @@ const Checkout = () => {
       const msg = 'Payment gateway order details were missing from server response.';
       setPaymentIssue(msg);
       toast.error(msg);
-      return;
-    }
-
-    // In mock mode with a configured public key, open the interactive Razorpay simulator
-    if (USE_MOCK && razorpayKeyId) {
-      setMockRazorpaySession({
-        order,
-        razorpayOrder,
-      });
       return;
     }
 
@@ -779,7 +767,7 @@ const Checkout = () => {
                           <p className="text-xs tabular-nums text-stone-600 dark:text-stone-400">
                             {item.quantity} ×{' '}
                             {item.priceChanged && item.previousPrice != null && (
-                              <span className="mr-1 text-stone-400 line-through">
+                              <span className="mr-1 text-stone-500 line-through dark:text-stone-400">
                                 {formatCurrency(item.previousPrice)}
                               </span>
                             )}
@@ -842,39 +830,6 @@ const Checkout = () => {
       </PageTransition>
 
       <Footer />
-
-      {/* Mock Razorpay Popup Simulator (dynamically loaded only in VITE_USE_MOCK=true without a live key) */}
-      {MockRazorpayModal && mockRazorpaySession && (
-        <Suspense fallback={null}>
-          <MockRazorpayModal
-            open={Boolean(mockRazorpaySession)}
-            amountRupees={mockRazorpaySession?.order?.totalAmount || totals.estimatedTotal}
-            razorpayOrderId={mockRazorpaySession?.razorpayOrder?.id || ''}
-            customerName={address.name}
-            onSuccess={(rzpPayload) => {
-              const orderId = mockRazorpaySession?.order?._id;
-              setMockRazorpaySession(null);
-              if (orderId) {
-                verifyRazorpayPayment(orderId, rzpPayload);
-              }
-            }}
-            onFailure={(reason) => {
-              setMockRazorpaySession(null);
-              setPaymentIssue(
-                `Payment failed: ${reason} You can retry payment or switch to Cash on Delivery.`
-              );
-              toast.error("Payment didn't go through. Please retry or switch to COD.");
-            }}
-            onDismiss={() => {
-              setMockRazorpaySession(null);
-              setPaymentIssue(
-                'Payment popup was closed before completing payment. You can retry payment or switch to Cash on Delivery.'
-              );
-              toast.warning("Payment didn't go through. Please retry or switch to COD.");
-            }}
-          />
-        </Suspense>
-      )}
     </div>
   );
 };

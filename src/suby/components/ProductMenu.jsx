@@ -185,7 +185,7 @@ const ProductMenu = () => {
             </div>
           ) : filteredProducts.length === 0 ? (
             <div className="rounded-xl border border-stone-200 bg-white p-8 text-center dark:border-stone-800 dark:bg-stone-900">
-              <UtensilsCrossed className="mx-auto h-9 w-9 text-stone-400" aria-hidden="true" />
+              <UtensilsCrossed className="mx-auto h-9 w-9 text-stone-500 dark:text-stone-400" aria-hidden="true" />
               <p className="mt-3 font-bold text-stone-900 dark:text-stone-100">
                 {menuSearch ? 'No dishes match your search' : 'No menu items listed yet'}
               </p>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { LogOut, ShoppingBag, UtensilsCrossed, Mail, User as UserIcon, ClipboardList } from 'lucide-react';
+import { LogOut, ShoppingBag, UtensilsCrossed, Mail, User as UserIcon, ClipboardList, KeyRound } from 'lucide-react';
 import TopBar from '../components/TopBar';
 import Footer from '../../components/Footer';
 import PageTransition from '../../components/PageTransition';
@@ -83,6 +83,13 @@ const Dashboard = () => {
                 <ShoppingBag className="h-4 w-4" aria-hidden="true" />
                 View cart ({itemCount})
               </button>
+              <Link
+                to="/account"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-stone-200 bg-white px-5 py-2.5 text-sm font-bold text-stone-800 transition-colors hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:hover:bg-stone-700"
+              >
+                <KeyRound className="h-4 w-4" aria-hidden="true" />
+                Change password
+              </Link>
             </div>
           </div>
         </main>

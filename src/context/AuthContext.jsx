@@ -179,6 +179,42 @@ export function AuthProvider({ children }) {
     []
   );
 
+  const forgotPassword = useCallback(
+    async (email, { hp = '', formTs, turnstileToken } = {}) => {
+      const payload = {
+        email: String(email || '').trim(),
+        hp: String(hp ?? ''),
+        formTs: Number.isFinite(Number(formTs)) ? Number(formTs) : Date.now(),
+        ...(turnstileToken ? { turnstileToken } : {}),
+      };
+      const response = await apiClient.post(ENDPOINTS.AUTH.FORGOT_PASSWORD, payload);
+      return response.data;
+    },
+    []
+  );
+
+  const resetPassword = useCallback(async (resetToken, password) => {
+    const response = await apiClient.post(ENDPOINTS.AUTH.RESET_PASSWORD, {
+      token: resetToken,
+      password,
+    });
+    return response.data;
+  }, []);
+
+  const changePassword = useCallback(async (currentPassword, newPassword) => {
+    const response = await apiClient.post(ENDPOINTS.AUTH.CHANGE_PASSWORD, {
+      currentPassword,
+      newPassword,
+    });
+    const data = unwrapApiResponse(response.data);
+    const nextToken = data.token || response.data?.data?.token || response.data?.token;
+    if (nextToken) {
+      setStoredToken(nextToken);
+      setToken(nextToken);
+    }
+    return response.data;
+  }, []);
+
   const logout = useCallback(
     (redirectTo = '/') => {
       clearSession();
@@ -206,11 +242,25 @@ export function AuthProvider({ children }) {
       authLoading,
       login,
       register,
+      forgotPassword,
+      resetPassword,
+      changePassword,
       logout,
       refreshUser,
       extractErrorMessage,
     }),
-    [user, token, authLoading, login, register, logout, refreshUser]
+    [
+      user,
+      token,
+      authLoading,
+      login,
+      register,
+      forgotPassword,
+      resetPassword,
+      changePassword,
+      logout,
+      refreshUser,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

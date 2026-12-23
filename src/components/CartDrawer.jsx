@@ -236,7 +236,7 @@ export default function CartDrawer() {
                           ) : (
                             <p className="mt-0.5 text-xs tabular-nums text-stone-600 dark:text-stone-400">
                               {item.priceChanged && item.previousPrice != null && (
-                                <span className="mr-1.5 text-stone-400 line-through">
+                                <span className="mr-1.5 text-stone-500 line-through dark:text-stone-400">
                                   {formatCurrency(item.previousPrice)}
                                 </span>
                               )}

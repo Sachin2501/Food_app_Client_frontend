@@ -187,6 +187,14 @@ const Login = () => {
                   {errors.password}
                 </p>
               )}
+              <div className="mt-1 flex justify-end">
+                <Link
+                  to="/forgot-password"
+                  className="inline-flex min-h-[44px] items-center text-sm font-bold text-orange-700 hover:text-orange-800 dark:text-orange-400 dark:hover:text-orange-300"
+                >
+                  Forgot password?
+                </Link>
+              </div>
             </div>
 
             <button
