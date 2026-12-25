@@ -19,6 +19,7 @@ const ForgotPasswordPage = () => {
   const { forgotPassword } = useAuth();
 
   const formTsRef = useRef(Date.now());
+  const submitLockRef = useRef(false);
   const turnstileContainerRef = useRef(null);
   const turnstileWidgetIdRef = useRef(null);
   const turnstileSiteKey = getTurnstileSiteKey();
@@ -96,7 +97,7 @@ const ForgotPasswordPage = () => {
   };
 
   const sendResetRequest = async (targetEmail) => {
-    if (submitting || isCoolingDown) return;
+    if (submitLockRef.current || submitting || isCoolingDown) return;
 
     const trimmed = String(targetEmail || '').trim();
     if (!trimmed) {
@@ -113,6 +114,7 @@ const ForgotPasswordPage = () => {
       return;
     }
 
+    submitLockRef.current = true;
     setSubmitting(true);
     setEmailError('');
     setServerError('');
@@ -146,6 +148,7 @@ const ForgotPasswordPage = () => {
         );
       }
     } finally {
+      submitLockRef.current = false;
       resetTurnstile();
       setSubmitting(false);
     }

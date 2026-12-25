@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Check, CheckCircle2, Eye, EyeOff, Loader2, ShieldAlert } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -20,35 +20,101 @@ const STRENGTH_BAR_COLORS = {
   Strong: 'bg-emerald-700 dark:bg-emerald-400',
 };
 
-function readTokenFromHash() {
+const HEX_64_REGEX = /^[0-9a-f]{64}$/i;
+
+function readResetToken() {
   if (typeof window === 'undefined') return '';
+  const searchParams = new URLSearchParams(window.location.search || '');
+  const queryToken = searchParams.get('token');
+  if (queryToken !== null) {
+    return String(queryToken).trim();
+  }
   const hash = window.location.hash || '';
-  if (!hash || hash === '#') return '';
-  const params = new URLSearchParams(hash.slice(1));
-  return String(params.get('token') || '').trim();
+  if (hash && hash !== '#') {
+    const hashParams = new URLSearchParams(hash.slice(1));
+    const fragmentToken = hashParams.get('token');
+    if (fragmentToken !== null) {
+      return String(fragmentToken).trim();
+    }
+  }
+  return '';
+}
+
+function extractFieldErrors(data) {
+  const fieldErrors = {};
+  if (!data || typeof data !== 'object') return fieldErrors;
+  const raw = data.errors;
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      const key = String(item?.field || item?.path || item?.param || '').toLowerCase();
+      const msg = String(item?.message || item?.msg || '').trim();
+      if (!msg) continue;
+      if (key.includes('confirm')) fieldErrors.confirmPassword = msg;
+      else if (key.includes('password')) fieldErrors.password = msg;
+      else if (key.includes('token')) fieldErrors.token = msg;
+    }
+  } else if (raw && typeof raw === 'object') {
+    if (raw.password) fieldErrors.password = String(raw.password);
+    if (raw.newPassword) fieldErrors.password = String(raw.newPassword);
+    if (raw.confirmPassword) fieldErrors.confirmPassword = String(raw.confirmPassword);
+    if (raw.token) fieldErrors.token = String(raw.token);
+  }
+  return fieldErrors;
 }
 
 const ResetPasswordPage = () => {
   const { resetPassword } = useAuth();
 
-  // Capture fragment token synchronously so React StrictMode double-effects never lose it
-  const [token] = useState(() => readTokenFromHash());
+  // Capture query (?token=) or fragment (#token=) synchronously once so StrictMode never loses it
+  const [token] = useState(() => readResetToken());
+  const isTokenFormatValid = Boolean(token) && HEX_64_REGEX.test(token);
+
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
-  const [tokenInvalid, setTokenInvalid] = useState(false);
+  const [tokenInvalid, setTokenInvalid] = useState(() => Boolean(token) && !HEX_64_REGEX.test(token));
   const [success, setSuccess] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
 
   const { secondsLeft, isCoolingDown, startCountdown } = useRetryCountdown();
 
-  // Immediately strip the reset token from the browser URL bar/history
+  // Immediately strip query string and fragment from the URL bar/history (keep pathname only)
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.location.hash) return;
-    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    if (typeof window === 'undefined') return;
+    if (window.location.search || window.location.hash) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, []);
+
+  // Ensure no referrer leaks from this route; restore previous meta tag on unmount
+  useEffect(() => {
+    if (typeof document === 'undefined' || !document.head) return undefined;
+    const head = document.head;
+    const existing = head.querySelector('meta[name="referrer"]');
+    const previousContent = existing ? existing.getAttribute('content') : null;
+    const meta = existing || document.createElement('meta');
+
+    if (!existing) {
+      meta.setAttribute('name', 'referrer');
+      head.appendChild(meta);
+    }
+    meta.setAttribute('content', 'no-referrer');
+
+    return () => {
+      if (existing) {
+        if (previousContent === null) {
+          existing.removeAttribute('content');
+        } else {
+          existing.setAttribute('content', previousContent);
+        }
+      } else {
+        meta.remove();
+      }
+    };
   }, []);
 
   const passwordAssessment = useMemo(() => evaluatePasswordStrength(password), [password]);
@@ -69,9 +135,10 @@ const ResetPasswordPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (submitting || isCoolingDown || !token) return;
+    if (submitLockRef.current || submitting || isCoolingDown || !isTokenFormatValid) return;
     if (!validate()) return;
 
+    submitLockRef.current = true;
     setSubmitting(true);
     setServerError('');
     setTokenInvalid(false);
@@ -81,6 +148,7 @@ const ResetPasswordPage = () => {
       setSuccess(true);
       setPassword('');
       setConfirmPassword('');
+      setErrors({});
     } catch (err) {
       const status = err?.response?.status;
       if (status === 429) {
@@ -89,15 +157,37 @@ const ResetPasswordPage = () => {
         setServerError(
           extractErrorMessage(err, 'Too many attempts. Please wait before trying again.')
         );
-      } else if (status === 400 || status === 401 || status === 404 || status === 410) {
-        setTokenInvalid(true);
-        setServerError('This password reset link is invalid or has expired.');
       } else {
-        setServerError(
-          extractErrorMessage(err, 'Could not reset your password. Please try again.')
-        );
+        const fieldErrors = extractFieldErrors(err?.response?.data);
+        const message = extractErrorMessage(err, 'This password reset link is invalid or has expired.');
+        const looksLikeTokenError =
+          status === 401 ||
+          status === 404 ||
+          status === 410 ||
+          Boolean(fieldErrors.token) ||
+          /token|link|expired|invalid|already used|used/i.test(message);
+
+        if ((status === 400 || status === 422) && (fieldErrors.password || fieldErrors.confirmPassword)) {
+          setErrors((prev) => ({
+            ...prev,
+            ...(fieldErrors.password ? { password: fieldErrors.password } : {}),
+            ...(fieldErrors.confirmPassword ? { confirmPassword: fieldErrors.confirmPassword } : {}),
+          }));
+          setServerError('');
+        } else if ((status === 400 || status === 422) && /password/i.test(message) && !looksLikeTokenError) {
+          setErrors((prev) => ({ ...prev, password: message }));
+          setServerError('');
+        } else if (looksLikeTokenError || status === 400 || status === 422) {
+          setTokenInvalid(true);
+          setServerError('This password reset link is invalid or has expired.');
+        } else {
+          setServerError(
+            extractErrorMessage(err, 'Could not reset your password. Please try again.')
+          );
+        }
       }
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   };
@@ -220,7 +310,7 @@ const ResetPasswordPage = () => {
                           ? 'reset-password-error reset-password-hint'
                           : 'reset-password-hint'
                       }
-                      placeholder={`At least ${MIN_PASSWORD_LENGTH} characters (letters & numbers)`}
+                      placeholder={`Min ${MIN_PASSWORD_LENGTH} chars, letters & numbers`}
                       className={`${INPUT_BASE} pr-12 ${
                         errors.password
                           ? 'border-red-600 focus:border-red-600 dark:border-red-500 dark:focus:border-red-400'
@@ -243,6 +333,7 @@ const ResetPasswordPage = () => {
                   {errors.password && (
                     <p
                       id="reset-password-error"
+                      role="alert"
                       className="mt-1.5 text-xs font-bold text-red-700 dark:text-red-400"
                     >
                       {errors.password}
@@ -356,6 +447,7 @@ const ResetPasswordPage = () => {
                   {errors.confirmPassword && (
                     <p
                       id="reset-confirm-password-error"
+                      role="alert"
                       className="mt-1.5 text-xs font-bold text-red-700 dark:text-red-400"
                     >
                       {errors.confirmPassword}

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -47,6 +47,7 @@ const AccountPage = () => {
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
 
   const { secondsLeft, isCoolingDown, startCountdown } = useRetryCountdown();
 
@@ -73,9 +74,10 @@ const AccountPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (submitting || isCoolingDown) return;
+    if (submitLockRef.current || submitting || isCoolingDown) return;
     if (!validate()) return;
 
+    submitLockRef.current = true;
     setSubmitting(true);
     setServerError('');
 
@@ -114,6 +116,7 @@ const AccountPage = () => {
         }
       }
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   };
@@ -300,7 +303,7 @@ const AccountPage = () => {
                           ? 'account-new-password-error account-new-password-hint'
                           : 'account-new-password-hint'
                       }
-                      placeholder={`At least ${MIN_PASSWORD_LENGTH} characters (letters & numbers)`}
+                      placeholder={`Min ${MIN_PASSWORD_LENGTH} chars, letters & numbers`}
                       className={`${INPUT_BASE} pr-12 ${
                         errors.newPassword
                           ? 'border-red-600 focus:border-red-600 dark:border-red-500 dark:focus:border-red-400'

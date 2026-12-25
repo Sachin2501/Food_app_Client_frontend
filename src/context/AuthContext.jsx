@@ -193,13 +193,17 @@ export function AuthProvider({ children }) {
     []
   );
 
-  const resetPassword = useCallback(async (resetToken, password) => {
-    const response = await apiClient.post(ENDPOINTS.AUTH.RESET_PASSWORD, {
-      token: resetToken,
-      password,
-    });
-    return response.data;
-  }, []);
+  const resetPassword = useCallback(
+    async (resetToken, password) => {
+      const response = await apiClient.post(ENDPOINTS.AUTH.RESET_PASSWORD, {
+        token: resetToken,
+        password,
+      });
+      clearSession();
+      return response.data;
+    },
+    [clearSession]
+  );
 
   const changePassword = useCallback(async (currentPassword, newPassword) => {
     const response = await apiClient.post(ENDPOINTS.AUTH.CHANGE_PASSWORD, {
