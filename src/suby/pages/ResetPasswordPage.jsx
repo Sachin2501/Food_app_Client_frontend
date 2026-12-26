@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, Check, CheckCircle2, Eye, EyeOff, Loader2, ShieldAlert } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { extractErrorMessage } from '../../api/adapters';
@@ -22,19 +22,19 @@ const STRENGTH_BAR_COLORS = {
 
 const HEX_64_REGEX = /^[0-9a-f]{64}$/i;
 
-function readResetToken() {
+function readResetToken(search = '', hash = '') {
   if (typeof window === 'undefined') return '';
-  const searchParams = new URLSearchParams(window.location.search || '');
+  const searchParams = new URLSearchParams(search || window.location.search || '');
   const queryToken = searchParams.get('token');
-  if (queryToken !== null) {
-    return String(queryToken).trim();
+  if (queryToken && queryToken.trim()) {
+    return queryToken.trim();
   }
-  const hash = window.location.hash || '';
-  if (hash && hash !== '#') {
-    const hashParams = new URLSearchParams(hash.slice(1));
+  const rawHash = hash || window.location.hash || '';
+  if (rawHash && rawHash !== '#') {
+    const hashParams = new URLSearchParams(rawHash.slice(1));
     const fragmentToken = hashParams.get('token');
-    if (fragmentToken !== null) {
-      return String(fragmentToken).trim();
+    if (fragmentToken && fragmentToken.trim()) {
+      return fragmentToken.trim();
     }
   }
   return '';
@@ -50,12 +50,12 @@ function extractFieldErrors(data) {
       const msg = String(item?.message || item?.msg || '').trim();
       if (!msg) continue;
       if (key.includes('confirm')) fieldErrors.confirmPassword = msg;
-      else if (key.includes('password')) fieldErrors.password = msg;
+      else if (key.includes('password')) fieldErrors.newPassword = msg;
       else if (key.includes('token')) fieldErrors.token = msg;
     }
   } else if (raw && typeof raw === 'object') {
-    if (raw.password) fieldErrors.password = String(raw.password);
-    if (raw.newPassword) fieldErrors.password = String(raw.newPassword);
+    if (raw.password) fieldErrors.newPassword = String(raw.password);
+    if (raw.newPassword) fieldErrors.newPassword = String(raw.newPassword);
     if (raw.confirmPassword) fieldErrors.confirmPassword = String(raw.confirmPassword);
     if (raw.token) fieldErrors.token = String(raw.token);
   }
@@ -64,9 +64,10 @@ function extractFieldErrors(data) {
 
 const ResetPasswordPage = () => {
   const { resetPassword } = useAuth();
+  const location = useLocation();
 
   // Capture query (?token=) or fragment (#token=) synchronously once so StrictMode never loses it
-  const [token] = useState(() => readResetToken());
+  const [token, setToken] = useState(() => readResetToken(location.search, location.hash));
   const isTokenFormatValid = Boolean(token) && HEX_64_REGEX.test(token);
 
   const [password, setPassword] = useState('');
@@ -85,10 +86,16 @@ const ResetPasswordPage = () => {
   // Immediately strip query string and fragment from the URL bar/history (keep pathname only)
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    const incoming = readResetToken(location.search, location.hash);
+    if (incoming && incoming !== token) {
+      setToken(incoming);
+      setTokenInvalid(!HEX_64_REGEX.test(incoming));
+      setSuccess(false);
+    }
     if (window.location.search || window.location.hash) {
       window.history.replaceState(null, '', window.location.pathname);
     }
-  }, []);
+  }, [location.search, location.hash, token]);
 
   // Ensure no referrer leaks from this route; restore previous meta tag on unmount
   useEffect(() => {
@@ -122,7 +129,7 @@ const ResetPasswordPage = () => {
   const validate = () => {
     const nextErrors = {};
     if (!passwordAssessment.valid) {
-      nextErrors.password = passwordAssessment.error;
+      nextErrors.newPassword = passwordAssessment.error;
     }
     if (!confirmPassword) {
       nextErrors.confirmPassword = 'Please confirm your new password.';
@@ -167,19 +174,19 @@ const ResetPasswordPage = () => {
           Boolean(fieldErrors.token) ||
           /token|link|expired|invalid|already used|used/i.test(message);
 
-        if ((status === 400 || status === 422) && (fieldErrors.password || fieldErrors.confirmPassword)) {
+        if ((status === 400 || status === 422) && (fieldErrors.newPassword || fieldErrors.confirmPassword)) {
           setErrors((prev) => ({
             ...prev,
-            ...(fieldErrors.password ? { password: fieldErrors.password } : {}),
+            ...(fieldErrors.newPassword ? { newPassword: fieldErrors.newPassword } : {}),
             ...(fieldErrors.confirmPassword ? { confirmPassword: fieldErrors.confirmPassword } : {}),
           }));
           setServerError('');
         } else if ((status === 400 || status === 422) && /password/i.test(message) && !looksLikeTokenError) {
-          setErrors((prev) => ({ ...prev, password: message }));
+          setErrors((prev) => ({ ...prev, newPassword: message }));
           setServerError('');
         } else if (looksLikeTokenError || status === 400 || status === 422) {
           setTokenInvalid(true);
-          setServerError('This password reset link is invalid or has expired.');
+          setServerError(message || 'This password reset link is invalid or has expired.');
         } else {
           setServerError(
             extractErrorMessage(err, 'Could not reset your password. Please try again.')
@@ -296,23 +303,23 @@ const ResetPasswordPage = () => {
                     <input
                       id="reset-password"
                       type={showPassword ? 'text' : 'password'}
-                      name="password"
+                      name="newPassword"
                       autoComplete="new-password"
                       value={password}
                       onChange={(e) => {
                         setPassword(e.target.value);
-                        if (errors.password) setErrors((prev) => ({ ...prev, password: '' }));
+                        if (errors.newPassword) setErrors((prev) => ({ ...prev, newPassword: '' }));
                         if (serverError && !isCoolingDown) setServerError('');
                       }}
-                      aria-invalid={Boolean(errors.password)}
+                      aria-invalid={Boolean(errors.newPassword)}
                       aria-describedby={
-                        errors.password
+                        errors.newPassword
                           ? 'reset-password-error reset-password-hint'
                           : 'reset-password-hint'
                       }
                       placeholder={`Min ${MIN_PASSWORD_LENGTH} chars, letters & numbers`}
                       className={`${INPUT_BASE} pr-12 ${
-                        errors.password
+                        errors.newPassword
                           ? 'border-red-600 focus:border-red-600 dark:border-red-500 dark:focus:border-red-400'
                           : 'border-stone-300 focus:border-orange-700 dark:border-stone-700 dark:focus:border-orange-400'
                       }`}
@@ -330,13 +337,13 @@ const ResetPasswordPage = () => {
                       )}
                     </button>
                   </div>
-                  {errors.password && (
+                  {errors.newPassword && (
                     <p
                       id="reset-password-error"
                       role="alert"
                       className="mt-1.5 text-xs font-bold text-red-700 dark:text-red-400"
                     >
-                      {errors.password}
+                      {errors.newPassword}
                     </p>
                   )}
 
@@ -419,6 +426,7 @@ const ResetPasswordPage = () => {
                         if (errors.confirmPassword) {
                           setErrors((prev) => ({ ...prev, confirmPassword: '' }));
                         }
+                        if (serverError && !isCoolingDown) setServerError('');
                       }}
                       aria-invalid={Boolean(errors.confirmPassword)}
                       aria-describedby={
