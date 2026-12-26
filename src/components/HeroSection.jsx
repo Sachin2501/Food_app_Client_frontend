@@ -82,8 +82,8 @@ export default function HeroSection() {
                     aria-pressed={isActive}
                     className={`min-h-[44px] whitespace-nowrap rounded-lg border px-3.5 py-2 text-xs font-bold transition-colors sm:text-sm ${
                       isActive
-                        ? 'border-orange-700 bg-orange-700 text-white dark:border-orange-600 dark:bg-orange-600'
-                        : 'border-stone-200 bg-stone-50 text-stone-800 hover:border-orange-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:border-orange-400'
+                        ? 'border-orange-700 bg-orange-700 text-white hover:bg-orange-800 dark:border-orange-600 dark:bg-orange-600 dark:hover:border-orange-500 dark:hover:bg-orange-500'
+                        : 'border-stone-200 bg-stone-50 text-stone-800 hover:border-orange-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:border-orange-400 dark:hover:bg-stone-700 dark:hover:text-stone-100'
                     }`}
                   >
                     {pick}
