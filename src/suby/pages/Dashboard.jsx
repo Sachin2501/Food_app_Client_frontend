@@ -31,7 +31,7 @@ const Dashboard = () => {
               <button
                 type="button"
                 onClick={() => logout('/')}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-red-200 px-4 py-2.5 text-sm font-bold text-red-700 transition-colors hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-red-200 px-4 py-2.5 text-sm font-bold text-red-700 active:scale-95 hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40 motion-safe:transition-all motion-reduce:transform-none motion-reduce:transition-none"
               >
                 <LogOut className="h-4 w-4" aria-hidden="true" />
                 Sign out
@@ -62,15 +62,15 @@ const Dashboard = () => {
 
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
-                to="/"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-orange-700 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-orange-800 dark:bg-orange-600 dark:hover:bg-orange-500"
+                to="/#restaurants"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-orange-700 px-5 py-2.5 text-sm font-bold text-white active:scale-95 hover:bg-orange-800 dark:bg-orange-600 dark:hover:bg-orange-500 motion-safe:transition-all motion-reduce:transform-none motion-reduce:transition-none"
               >
                 <UtensilsCrossed className="h-4 w-4" aria-hidden="true" />
                 Browse restaurants
               </Link>
               <Link
                 to="/orders"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-stone-200 bg-white px-5 py-2.5 text-sm font-bold text-stone-800 transition-colors hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:hover:bg-stone-700"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-stone-200 bg-white px-5 py-2.5 text-sm font-bold text-stone-800 active:scale-95 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:hover:bg-stone-700 motion-safe:transition-all motion-reduce:transform-none motion-reduce:transition-none"
               >
                 <ClipboardList className="h-4 w-4" aria-hidden="true" />
                 Your orders
@@ -78,14 +78,14 @@ const Dashboard = () => {
               <button
                 type="button"
                 onClick={openDrawer}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-stone-200 bg-white px-5 py-2.5 text-sm font-bold text-stone-800 transition-colors hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:hover:bg-stone-700"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-stone-200 bg-white px-5 py-2.5 text-sm font-bold text-stone-800 active:scale-95 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:hover:bg-stone-700 motion-safe:transition-all motion-reduce:transform-none motion-reduce:transition-none"
               >
                 <ShoppingBag className="h-4 w-4" aria-hidden="true" />
                 View cart ({itemCount})
               </button>
               <Link
                 to="/account"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-stone-200 bg-white px-5 py-2.5 text-sm font-bold text-stone-800 transition-colors hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:hover:bg-stone-700"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-stone-200 bg-white px-5 py-2.5 text-sm font-bold text-stone-800 active:scale-95 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:hover:bg-stone-700 motion-safe:transition-all motion-reduce:transform-none motion-reduce:transition-none"
               >
                 <KeyRound className="h-4 w-4" aria-hidden="true" />
                 Change password

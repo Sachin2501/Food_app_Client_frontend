@@ -140,7 +140,7 @@ export default function CartDrawer() {
               ) : (
                 <>
                   {/* Free Delivery Notice */}
-                  <div className="border-b border-stone-200 bg-stone-50 px-5 py-2.5 dark:border-stone-800 dark:bg-stone-950">
+                  <div className="border-b border-stone-200 bg-stone-50 px-4 py-2.5 sm:px-5 dark:border-stone-800 dark:bg-stone-950">
                     <div className="flex items-center gap-2 text-xs text-stone-700 dark:text-stone-300">
                       <Truck className="h-4 w-4 shrink-0 text-orange-700 dark:text-orange-400" aria-hidden="true" />
                       {totals.isFreeDelivery ? (
@@ -159,7 +159,7 @@ export default function CartDrawer() {
                   {hasBlockingIssues && (
                     <div
                       role="alert"
-                      className="border-b border-amber-200 bg-amber-50 px-5 py-3 dark:border-amber-900/60 dark:bg-amber-950/40"
+                      className="border-b border-amber-200 bg-amber-50 px-4 py-3 sm:px-5 dark:border-amber-900/60 dark:bg-amber-950/40"
                     >
                       <div className="flex items-start gap-2.5">
                         <AlertTriangle
@@ -180,7 +180,7 @@ export default function CartDrawer() {
                               <button
                                 type="button"
                                 onClick={removeUnavailableItems}
-                                className="min-h-[36px] rounded-lg bg-amber-700 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-amber-800"
+                                className="min-h-[44px] rounded-lg bg-amber-700 px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-amber-800"
                               >
                                 Remove unavailable
                               </button>
@@ -189,7 +189,7 @@ export default function CartDrawer() {
                               <button
                                 type="button"
                                 onClick={confirmPriceChanges}
-                                className="min-h-[36px] rounded-lg border border-amber-700/40 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-100 dark:bg-stone-900 dark:text-amber-200"
+                                className="min-h-[44px] rounded-lg border border-amber-700/40 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-100 dark:bg-stone-900 dark:text-amber-200"
                               >
                                 Confirm updated prices
                               </button>
@@ -201,7 +201,7 @@ export default function CartDrawer() {
                   )}
 
                   {/* Items List */}
-                  <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
+                  <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-5">
                     {items.map((item) => (
                       <div
                         key={item.productId}
@@ -290,7 +290,7 @@ export default function CartDrawer() {
                   </div>
 
                   {/* Fee Breakdown + Checkout CTA */}
-                  <div className="border-t border-stone-200 bg-stone-50 px-5 py-4 dark:border-stone-800 dark:bg-stone-950">
+                  <div className="border-t border-stone-200 bg-stone-50 px-4 py-4 sm:px-5 dark:border-stone-800 dark:bg-stone-950">
                     <FeeBreakdown
                       subtotal={totals.subtotal}
                       subtotalLabel={`Item subtotal (${itemCount} ${itemCount === 1 ? 'item' : 'items'})`}

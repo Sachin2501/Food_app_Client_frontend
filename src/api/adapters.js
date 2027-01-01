@@ -142,9 +142,12 @@ export function normalizeOrder(raw) {
 
   return {
     _id: sanitizeText(raw._id || raw.id),
-    restaurantId: sanitizeText(raw.restaurantId?._id || raw.restaurantId),
+    restaurantId: sanitizeText(raw.restaurantId?._id || raw.restaurantId || raw.restaurant?._id),
     restaurantName: sanitizeText(
-      raw.restaurantName || raw.restaurantId?.firmName || raw.firmName,
+      raw.restaurantName ||
+        raw.restaurantId?.firmName ||
+        raw.restaurant?.firmName ||
+        raw.firmName,
       'Local Kitchen'
     ),
     items,

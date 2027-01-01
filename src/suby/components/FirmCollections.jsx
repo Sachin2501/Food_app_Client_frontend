@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { m } from 'framer-motion';
+import { m, useReducedMotion } from 'framer-motion';
 import { RefreshCw, SearchX } from 'lucide-react';
 import { useVendors } from '../../context/VendorContext';
 import FoodImage from '../../components/FoodImage';
@@ -14,6 +14,7 @@ const REGIONS = [
 ];
 
 const FirmCollections = () => {
+  const prefersReducedMotion = useReducedMotion();
   const {
     filteredVendors,
     vendors,
@@ -35,7 +36,7 @@ const FirmCollections = () => {
       id="restaurants"
       tabIndex={-1}
       aria-labelledby="restaurants-heading"
-      className="scroll-mt-32 py-8 outline-none md:scroll-mt-20"
+      className="scroll-mt-36 py-8 outline-none xl:scroll-mt-20"
     >
       <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
@@ -67,10 +68,10 @@ const FirmCollections = () => {
                 type="button"
                 onClick={() => setSelectedRegion(region.value)}
                 aria-pressed={isActive}
-                className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-lg border px-3.5 py-2 text-xs font-bold transition-colors sm:text-sm ${
+                className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-lg border px-3.5 py-2 text-xs font-bold active:scale-95 sm:text-sm motion-safe:transition-all motion-reduce:transform-none motion-reduce:transition-none ${
                   isActive
                     ? 'border-orange-700 bg-orange-700 text-white dark:border-orange-600 dark:bg-orange-600'
-                    : 'border-stone-200 bg-white text-stone-700 hover:border-orange-700 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:border-orange-400 dark:hover:text-stone-100'
+                    : 'border-stone-200 bg-white text-stone-700 hover:border-orange-700 hover:text-stone-900 active:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:border-orange-400 dark:hover:text-stone-100 dark:active:bg-stone-800'
                 }`}
               >
                 {region.label}
@@ -121,7 +122,7 @@ const FirmCollections = () => {
           <p className="mt-1 max-w-md text-sm text-stone-600 dark:text-stone-400">
             {hasActiveFilters
               ? 'Try clearing your search or switching cuisine filters to see more options.'
-              : 'Once restaurants are added to your backend, they will appear right here.'}
+              : 'No restaurants are listed right now. Please check back shortly.'}
           </p>
           {hasActiveFilters && (
             <button
@@ -138,12 +139,13 @@ const FirmCollections = () => {
           {filteredVendors.map((item) => (
             <m.div
               key={item._id}
-              whileHover={{ y: -2 }}
-              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+              whileHover={prefersReducedMotion ? undefined : { y: -2 }}
+              whileTap={prefersReducedMotion ? undefined : { scale: 0.975 }}
+              transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
             >
               <Link
                 to={`/products/${encodeURIComponent(item._id)}/${encodeURIComponent(item.firmName)}`}
-                className="group flex h-full flex-col overflow-hidden rounded-xl border border-stone-200 bg-white transition-shadow duration-200 hover:shadow-sm dark:border-stone-700 dark:bg-stone-900"
+                className="group flex h-full flex-col overflow-hidden rounded-xl border border-stone-200 bg-white active:bg-stone-50 hover:border-orange-300 hover:shadow-sm dark:border-stone-700 dark:bg-stone-900 dark:hover:border-orange-700/70 dark:active:bg-stone-800/80 motion-safe:transition-[background-color,border-color,box-shadow] motion-safe:duration-200 motion-reduce:transition-none"
               >
                 <div className="relative aspect-[4/3] w-full overflow-hidden bg-stone-100 dark:bg-stone-800">
                   <FoodImage
@@ -153,7 +155,7 @@ const FirmCollections = () => {
                     variant="card"
                     width={400}
                     height={300}
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    className="h-full w-full object-cover group-hover:scale-105 motion-safe:transition-transform motion-safe:duration-300 motion-reduce:transform-none motion-reduce:transition-none"
                   />
                   {item.offer && (
                     <div className="absolute inset-x-0 bottom-0 bg-stone-950/75 px-4 py-2.5">

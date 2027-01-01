@@ -283,7 +283,7 @@ export default function Footer() {
             <nav aria-label="Footer quick links" className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <Link
                 to="/"
-                className="inline-flex min-h-[44px] items-center hover:text-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 sm:min-h-[32px] dark:hover:text-orange-400 dark:focus-visible:outline-orange-400 motion-safe:transition-colors motion-safe:duration-200 motion-reduce:transition-none"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center hover:text-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 sm:min-h-[32px] dark:hover:text-orange-400 dark:focus-visible:outline-orange-400 motion-safe:transition-colors motion-safe:duration-200 motion-reduce:transition-none"
               >
                 Home
               </Link>
@@ -296,7 +296,7 @@ export default function Footer() {
               </a>
               <Link
                 to={isAuthenticated ? '/account' : '/login'}
-                className="inline-flex min-h-[44px] items-center hover:text-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 sm:min-h-[32px] dark:hover:text-orange-400 dark:focus-visible:outline-orange-400 motion-safe:transition-colors motion-safe:duration-200 motion-reduce:transition-none"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center hover:text-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 sm:min-h-[32px] dark:hover:text-orange-400 dark:focus-visible:outline-orange-400 motion-safe:transition-colors motion-safe:duration-200 motion-reduce:transition-none"
               >
                 {isAuthenticated ? 'Account' : 'Sign In'}
               </Link>

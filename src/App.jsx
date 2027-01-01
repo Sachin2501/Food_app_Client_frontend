@@ -3,8 +3,10 @@ import { Routes, Route, useLocation } from 'react-router-dom';
 import { LazyMotion, MotionConfig, domAnimation } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import ProtectedRoute from './components/ProtectedRoute';
+import VendorProtectedRoute from './routes/VendorProtectedRoute';
 import ConfirmDialog from './components/ConfirmDialog';
 import CartDrawer from './components/CartDrawer';
+import ScrollManager from './components/ScrollManager';
 import { useAuth } from './context/AuthContext';
 import { useCart } from './context/CartContext';
 import { socketClient, isRealtimeEligibleRoute } from './realtime/socketClient';
@@ -20,6 +22,13 @@ const Orders = lazy(() => import('./suby/pages/Orders'));
 const ForgotPasswordPage = lazy(() => import('./suby/pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('./suby/pages/ResetPasswordPage'));
 const AccountPage = lazy(() => import('./suby/pages/AccountPage'));
+const VendorLayout = lazy(() => import('./components/vendor/VendorLayout'));
+const VendorDashboard = lazy(() => import('./suby/pages/VendorDashboard'));
+const VendorRestaurant = lazy(() => import('./pages/vendor/VendorRestaurant'));
+const VendorItems = lazy(() => import('./suby/pages/VendorItems'));
+const VendorOrders = lazy(() => import('./suby/pages/VendorOrders'));
+const VendorPayments = lazy(() => import('./pages/vendor/VendorPayments'));
+const VendorProfile = lazy(() => import('./pages/vendor/VendorProfile'));
 const NotFound = lazy(() => import('./suby/pages/NotFound'));
 
 function RouteFallback() {
@@ -55,6 +64,7 @@ const App = () => {
   return (
     <MotionConfig reducedMotion="user">
       <LazyMotion features={domAnimation} strict>
+        <ScrollManager />
         <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route path="/" element={<LandingPage />} />
@@ -111,6 +121,21 @@ const App = () => {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/vendor"
+              element={
+                <VendorProtectedRoute>
+                  <VendorLayout />
+                </VendorProtectedRoute>
+              }
+            >
+              <Route index element={<VendorDashboard />} />
+              <Route path="restaurant" element={<VendorRestaurant />} />
+              <Route path="items" element={<VendorItems />} />
+              <Route path="orders" element={<VendorOrders />} />
+              <Route path="payments" element={<VendorPayments />} />
+              <Route path="profile" element={<VendorProfile />} />
+            </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>

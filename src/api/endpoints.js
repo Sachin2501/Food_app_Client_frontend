@@ -31,6 +31,16 @@ export const ENDPOINTS = {
     VERIFY: '/api/payment/verify',
     RETRY: '/api/payment/retry',
   },
+  VENDOR_PORTAL: {
+    RESTAURANT: '/api/vendor/restaurant',
+    ITEMS: '/api/vendor/items',
+    ITEM_BY_ID: (id) => `/api/vendor/items/${encodeURIComponent(id)}`,
+    ORDERS: '/api/vendor/orders',
+    ORDER_BY_ID: (id) => `/api/vendor/orders/${encodeURIComponent(id)}`,
+    ORDER_STATUS: (id) => `/api/vendor/orders/${encodeURIComponent(id)}/status`,
+    PAYMENTS: '/api/vendor/payments',
+    DASHBOARD_STATS: '/api/vendor/dashboard/stats',
+  },
 };
 
 /**

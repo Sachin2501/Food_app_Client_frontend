@@ -14,6 +14,14 @@
   html {
     font-family: var(--font-sans);
     color-scheme: light;
+    scroll-padding-top: 8.5rem;
+    scroll-padding-bottom: 5rem;
+  }
+
+  @media (min-width: 1280px) {
+    html {
+      scroll-padding-top: 5rem;
+    }
   }
 
   html.dark {
@@ -29,6 +37,13 @@
   button:not(:disabled),
   a[href] {
     cursor: pointer;
+  }
+
+  button,
+  a[href],
+  [role="button"] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
 
   :focus-visible {

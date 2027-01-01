@@ -80,10 +80,10 @@ export default function HeroSection() {
                     whileTap={{ scale: 0.96 }}
                     onClick={() => handleQuickPick(pick)}
                     aria-pressed={isActive}
-                    className={`min-h-[44px] whitespace-nowrap rounded-lg border px-3.5 py-2 text-xs font-bold transition-colors sm:text-sm ${
+                    className={`min-h-[44px] whitespace-nowrap rounded-lg border px-3.5 py-2 text-xs font-bold active:scale-95 sm:text-sm motion-safe:transition-all motion-reduce:transform-none motion-reduce:transition-none ${
                       isActive
                         ? 'border-orange-700 bg-orange-700 text-white hover:bg-orange-800 dark:border-orange-600 dark:bg-orange-600 dark:hover:border-orange-500 dark:hover:bg-orange-500'
-                        : 'border-stone-200 bg-stone-50 text-stone-800 hover:border-orange-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:border-orange-400 dark:hover:bg-stone-700 dark:hover:text-stone-100'
+                        : 'border-stone-200 bg-stone-50 text-stone-800 hover:border-orange-700 hover:bg-stone-100 active:bg-stone-200/80 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:border-orange-400 dark:hover:bg-stone-700 dark:hover:text-stone-100 dark:active:bg-stone-700'
                     }`}
                   >
                     {pick}
@@ -99,7 +99,7 @@ export default function HeroSection() {
           <a
             href="#restaurants"
             onClick={handleBrowseClick}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-orange-700 px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-orange-800 dark:bg-orange-600 dark:hover:bg-orange-500"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-orange-700 px-5 py-3 text-sm font-bold text-white active:scale-95 hover:bg-orange-800 dark:bg-orange-600 dark:hover:bg-orange-500 motion-safe:transition-all motion-reduce:transform-none motion-reduce:transition-none"
           >
             Browse restaurants
             <ArrowDown className="h-4 w-4" aria-hidden="true" />
@@ -108,7 +108,7 @@ export default function HeroSection() {
           {isAuthenticated ? (
             <Link
               to="/orders"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 text-sm font-bold text-stone-700 transition-colors hover:text-orange-700 dark:text-stone-300 dark:hover:text-orange-400"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 text-sm font-bold text-stone-700 active:scale-95 hover:text-orange-700 dark:text-stone-300 dark:hover:text-orange-400 motion-safe:transition-all motion-reduce:transform-none motion-reduce:transition-none"
             >
               Track your orders
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -116,7 +116,7 @@ export default function HeroSection() {
           ) : (
             <Link
               to="/register"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 text-sm font-bold text-stone-700 transition-colors hover:text-orange-700 dark:text-stone-300 dark:hover:text-orange-400"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 text-sm font-bold text-stone-700 active:scale-95 hover:text-orange-700 dark:text-stone-300 dark:hover:text-orange-400 motion-safe:transition-all motion-reduce:transform-none motion-reduce:transition-none"
             >
               Create free account
               <ArrowRight className="h-4 w-4" aria-hidden="true" />

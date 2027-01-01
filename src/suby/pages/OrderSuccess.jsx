@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import {
   CheckCircle2,
@@ -9,12 +9,18 @@ import {
   ArrowLeft,
   XCircle,
   RotateCcw,
+  AlertTriangle,
+  Loader2,
 } from 'lucide-react';
 import TopBar from '../components/TopBar';
 import Footer from '../../components/Footer';
 import PageTransition from '../../components/PageTransition';
 import OrderTrackingBar from '../../components/OrderTrackingBar';
-import { PaymentStatusBadge, OrderStatusBadge } from '../../components/PaymentStatusBadge';
+import {
+  PaymentStatusBadge,
+  OrderStatusBadge,
+  formatCustomerPaymentStatus,
+} from '../../components/PaymentStatusBadge';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import FoodImage from '../../components/FoodImage';
 import FeeBreakdown from '../../components/FeeBreakdown';
@@ -22,8 +28,19 @@ import { ENDPOINTS } from '../../api/endpoints';
 import { cachedGet, seedCache, invalidateCache } from '../../api/dataCache';
 import { unwrapApiResponse, normalizeOrder, extractErrorMessage } from '../../api/adapters';
 import { formatCurrency } from '../../config/fees';
+import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { useCancelOrder } from '../../hooks/useCancelOrder';
+import { useOrderPaymentActions } from '../../hooks/useOrderPaymentActions';
+import {
+  canRetryOnlinePayment,
+  canSwitchOrderToCod,
+  clearPendingPaymentContext,
+  isOrderPaymentResolved,
+  isPaymentUnderReviewStatus,
+  isRefundPendingStatus,
+  readPendingPaymentContext,
+} from '../../utils/paymentRecovery';
 import { socketClient } from '../../realtime/socketClient';
 import { poller } from '../../realtime/poller';
 
@@ -34,6 +51,8 @@ function isTerminalStatus(status) {
 const OrderSuccess = () => {
   const { orderId } = useParams();
   const location = useLocation();
+  const { user } = useAuth();
+  const userId = user?.id || user?._id || '';
   const { replaceCartWithOrder } = useCart();
 
   const [initialOrder] = useState(() =>
@@ -41,13 +60,33 @@ const OrderSuccess = () => {
   );
 
   const [order, setOrder] = useState(initialOrder);
+  const [attemptState, setAttemptState] = useState(() => {
+    if (location.state?.paymentVerifying) return 'verifying_pending';
+    const saved = readPendingPaymentContext(userId);
+    if (saved && saved.orderId === orderId) return saved.attemptState;
+    return '';
+  });
   const [loading, setLoading] = useState(!initialOrder);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [showCancelDialog, setShowCancelDialog] = useState(false);
+  const refetchInFlightRef = useRef(false);
+
+  const syncPendingContext = useCallback(
+    (normalized) => {
+      if (!normalized?._id) return;
+      if (isOrderPaymentResolved(normalized)) {
+        clearPendingPaymentContext(normalized._id);
+        setAttemptState('');
+      }
+    },
+    []
+  );
+
   const { cancelOrder, cancelling } = useCancelOrder({
     onCancelled: (updated) => {
       setOrder(updated);
+      syncPendingContext(updated);
       if (orderId) {
         seedCache(ENDPOINTS.ORDERS.BY_ID(orderId), { order: updated });
       }
@@ -55,10 +94,30 @@ const OrderSuccess = () => {
     },
   });
 
+  const {
+    onlinePaymentEnabled,
+    busyOrderId,
+    busyAction,
+    retryPayment,
+    switchToCod,
+  } = useOrderPaymentActions({
+    onOrderUpdated: (updated) => {
+      setOrder(updated);
+      syncPendingContext(updated);
+    },
+    onAttemptStateChange: (targetId, nextState) => {
+      if (String(targetId) === String(orderId)) {
+        setAttemptState(nextState);
+      }
+    },
+  });
+
   const fetchOrder = useCallback(
     async ({ silent = false, force = false, signal } = {}) => {
       if (!orderId) return;
+      if (silent && refetchInFlightRef.current) return;
       if (silent) {
+        refetchInFlightRef.current = true;
         setRefreshing(true);
       } else {
         setLoading(true);
@@ -75,6 +134,7 @@ const OrderSuccess = () => {
             const normalized = normalizeOrder(unwrapped.order || unwrapped);
             if (normalized) {
               setOrder(normalized);
+              syncPendingContext(normalized);
             }
           },
         });
@@ -82,6 +142,7 @@ const OrderSuccess = () => {
         const normalized = normalizeOrder(data.order || data);
         if (normalized) {
           setOrder(normalized);
+          syncPendingContext(normalized);
         }
       } catch (err) {
         if (err.code === 'ERR_CANCELED') return;
@@ -89,28 +150,49 @@ const OrderSuccess = () => {
           setError(extractErrorMessage(err, 'Could not load order details.'));
         }
       } finally {
+        if (silent) {
+          refetchInFlightRef.current = false;
+        }
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [orderId]
+    [orderId, syncPendingContext]
   );
 
-  // If order was passed via navigation state, seed cache and do NOT refetch immediately on mount.
+  // Sync attemptState if userId resolves after mount
+  useEffect(() => {
+    if (!orderId || !userId) return;
+    const saved = readPendingPaymentContext(userId);
+    if (saved && saved.orderId === orderId && saved.attemptState) {
+      setAttemptState((prev) => prev || saved.attemptState);
+    }
+  }, [orderId, userId]);
+
+  // If order was passed via navigation state AND already resolved (e.g. COD or Paid), seed cache
+  // without immediate refetch. If RAZORPAY payment is still Pending/Failed, always revalidate!
   useEffect(() => {
     if (!orderId) return undefined;
 
     if (initialOrder && String(initialOrder._id) === String(orderId)) {
       seedCache(ENDPOINTS.ORDERS.BY_ID(orderId), { order: initialOrder });
+      syncPendingContext(initialOrder);
+      const needsRevalidation =
+        initialOrder.paymentMethod === 'RAZORPAY' &&
+        (initialOrder.paymentStatus === 'Pending' || initialOrder.paymentStatus === 'Failed');
+      if (!needsRevalidation) {
+        return undefined;
+      }
+      fetchOrder({ silent: true, force: true });
       return undefined;
     }
 
     const controller = new AbortController();
     fetchOrder({ silent: false, signal: controller.signal });
     return () => controller.abort();
-  }, [orderId, initialOrder, fetchOrder]);
+  }, [orderId, initialOrder, fetchOrder, syncPendingContext]);
 
-  // Instant tracking bar updates via Socket.IO order:updated and reconnect revalidation
+  // Instant tracking bar updates via Socket.IO order:updated and authoritative re-fetch when payment metadata may be incomplete
   useEffect(() => {
     if (!orderId) return undefined;
 
@@ -124,17 +206,26 @@ const OrderSuccess = () => {
           ...prev,
           ...(payload.status ? { status: payload.status } : {}),
           ...(payload.paymentStatus ? { paymentStatus: payload.paymentStatus } : {}),
+          ...(payload.paymentMethod ? { paymentMethod: payload.paymentMethod } : {}),
+          ...(payload.razorpayPaymentId ? { razorpayPaymentId: payload.razorpayPaymentId } : {}),
           updatedAt: payload.ts ? new Date(payload.ts).toISOString() : new Date().toISOString(),
         };
         seedCache(ENDPOINTS.ORDERS.BY_ID(orderId), { order: nextOrder });
+        syncPendingContext(nextOrder);
         return nextOrder;
       });
       invalidateCache(ENDPOINTS.ORDERS.MY_ORDERS);
+
+      // Partial socket payload lacks full payment metadata (e.g. paidAt, razorpayPaymentId, totals)
+      const lacksFullMetadata = !payload.order || (!payload.razorpayPaymentId && payload.paymentStatus === 'Paid');
+      if (lacksFullMetadata) {
+        fetchOrder({ silent: true, force: true });
+      }
     });
 
     const unsubReconnect = socketClient.subscribe('reconnected', () => {
       setOrder((current) => {
-        if (current && !isTerminalStatus(current.status)) {
+        if (current && (!isTerminalStatus(current.status) || !isOrderPaymentResolved(current))) {
           fetchOrder({ silent: true, force: true });
         }
         return current;
@@ -145,12 +236,16 @@ const OrderSuccess = () => {
       unsubOrder();
       unsubReconnect();
     };
-  }, [orderId, fetchOrder]);
+  }, [orderId, fetchOrder, syncPendingContext]);
 
   // Shared fallback poller ONLY (paused while socket is connected; 60s + backoff to 5 min)
   const orderStatus = order?.status;
+  const orderPaymentStatus = order?.paymentStatus;
+  const orderPaymentMethod = order?.paymentMethod;
   useEffect(() => {
-    if (!orderId || !orderStatus || isTerminalStatus(orderStatus)) {
+    const needsPaymentPoll =
+      orderPaymentMethod === 'RAZORPAY' && orderPaymentStatus === 'Pending';
+    if (!orderId || !orderStatus || (isTerminalStatus(orderStatus) && !needsPaymentPoll)) {
       return undefined;
     }
 
@@ -161,7 +256,7 @@ const OrderSuccess = () => {
     return () => {
       unregister();
     };
-  }, [orderId, orderStatus, fetchOrder]);
+  }, [orderId, orderStatus, orderPaymentStatus, orderPaymentMethod, fetchOrder]);
 
   const handleCancelOrder = async () => {
     if (!order) return;
@@ -169,14 +264,52 @@ const OrderSuccess = () => {
     setShowCancelDialog(false);
   };
 
+  const isOnlineUnpaid =
+    order?.paymentMethod === 'RAZORPAY' && order?.paymentStatus === 'Pending';
+  const isPaymentFailed = order?.paymentStatus === 'Failed';
+  const isPaymentRefunded = order?.paymentStatus === 'Refunded';
+  const isRefundPending = isRefundPendingStatus(order?.paymentStatus);
+  const isUnderReview = isPaymentUnderReviewStatus(order?.paymentStatus);
+  const isVerifyingPending =
+    isOnlineUnpaid && (attemptState === 'verifying_pending' || attemptState === 'ambiguous');
+  const showRetryAction =
+    onlinePaymentEnabled && canRetryOnlinePayment(order, attemptState);
+  const showCodSwitchAction = canSwitchOrderToCod(order, attemptState);
+  const isBusyThisOrder = Boolean(order?._id && busyOrderId === order._id);
+
+  // Separate order state from payment state: Processing alone NEVER proves online payment succeeded
   const headline =
     order?.status === 'Delivered'
-      ? 'Order delivered'
+      ? isPaymentRefunded
+        ? 'Order delivered — payment refunded'
+        : 'Order delivered'
       : order?.status === 'Cancelled'
-        ? 'This order was cancelled'
+        ? isPaymentRefunded
+          ? 'Order cancelled — payment refunded'
+          : isRefundPending
+            ? 'Order cancelled — refund pending'
+            : 'This order was cancelled'
         : order?.status === 'Out for Delivery'
           ? 'Your rider is on the way'
-          : 'Yay! Your order is on its way.';
+          : order?.status === 'Ready'
+            ? 'Your order is ready for pickup'
+            : order?.status === 'Preparing'
+              ? 'Kitchen is preparing your meal'
+              : order?.status === 'Processing'
+                ? isUnderReview
+                  ? 'Payment under review'
+                  : isPaymentRefunded
+                    ? 'Order payment refunded'
+                    : isRefundPending
+                      ? 'Order created — refund pending'
+                      : isPaymentFailed
+                        ? 'Payment failed — action needed'
+                        : isOnlineUnpaid
+                          ? isVerifyingPending
+                            ? 'Payment verification pending'
+                            : 'Order created — payment pending'
+                          : 'Your order is confirmed'
+                : 'Order status updated';
 
   return (
     <div className="flex min-h-screen flex-col bg-stone-50 dark:bg-stone-950">
@@ -270,6 +403,77 @@ const OrderSuccess = () => {
                     </div>
                   )}
                 </div>
+
+                {/* Payment state recovery banner (never conflate order creation with paid) */}
+                {(isOnlineUnpaid || isPaymentFailed || isPaymentRefunded || isRefundPending || isUnderReview) && (
+                  <div
+                    role="status"
+                    className={`mt-5 rounded-xl border p-4 ${
+                      isPaymentFailed
+                        ? 'border-red-200 bg-red-50 text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200'
+                        : isPaymentRefunded || isRefundPending
+                          ? 'border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-200'
+                          : 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
+                    }`}
+                  >
+                    <div className="flex items-start gap-2.5">
+                      {isPaymentFailed ? (
+                        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                      ) : isPaymentRefunded || isRefundPending ? (
+                        <RotateCcw className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <Clock className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold">
+                          {isUnderReview
+                            ? 'Your payment is under review. Please check back shortly.'
+                            : isPaymentRefunded
+                              ? 'Your payment has been refunded.'
+                              : isRefundPending
+                                ? 'Your refund is pending and will reflect within 5–7 business days.'
+                                : isPaymentFailed
+                                  ? 'Payment was not completed for this order.'
+                                  : isVerifyingPending
+                                    ? 'Payment verification is still processing. We have not confirmed payment yet.'
+                                    : 'Your order was created, but payment is still pending.'}
+                        </p>
+                        {(showRetryAction || showCodSwitchAction) && (
+                          <div className="mt-3 flex flex-wrap items-center gap-2.5">
+                            {showRetryAction && (
+                              <button
+                                type="button"
+                                disabled={isBusyThisOrder}
+                                onClick={() => retryPayment(order)}
+                                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-orange-700 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-orange-800 disabled:opacity-60 sm:text-sm dark:bg-orange-600 dark:hover:bg-orange-500"
+                              >
+                                {isBusyThisOrder && (busyAction === 'retry' || busyAction === 'verify') ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                                ) : (
+                                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                                )}
+                                Retry payment
+                              </button>
+                            )}
+                            {showCodSwitchAction && (
+                              <button
+                                type="button"
+                                disabled={isBusyThisOrder}
+                                onClick={() => switchToCod(order)}
+                                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-2 text-xs font-bold text-stone-800 transition-colors hover:bg-stone-100 disabled:opacity-60 sm:text-sm dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100 dark:hover:bg-stone-800"
+                              >
+                                {isBusyThisOrder && busyAction === 'cod' && (
+                                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                                )}
+                                Switch to Cash on Delivery
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {/* Visual Live Order Tracking Bar */}
                 <div className="mt-6">
@@ -390,16 +594,16 @@ const OrderSuccess = () => {
                       Payment Details
                     </h3>
                     <dl className="mt-2.5 space-y-1.5 text-sm">
-                      <div className="flex justify-between">
+                      <div className="flex justify-between gap-2">
                         <dt className="text-stone-600 dark:text-stone-400">Method</dt>
-                        <dd className="font-bold text-stone-900 dark:text-stone-100">
+                        <dd className="text-right font-bold text-stone-900 dark:text-stone-100">
                           {order.paymentMethod === 'RAZORPAY' ? 'Online (Razorpay)' : 'Cash on Delivery'}
                         </dd>
                       </div>
-                      <div className="flex justify-between">
+                      <div className="flex justify-between gap-2">
                         <dt className="text-stone-600 dark:text-stone-400">Status</dt>
-                        <dd className="font-bold text-stone-900 dark:text-stone-100">
-                          {order.paymentStatus}
+                        <dd className="text-right font-bold text-stone-900 dark:text-stone-100">
+                          {formatCustomerPaymentStatus(order.paymentStatus, order.paymentMethod)}
                         </dd>
                       </div>
                       {order.razorpayPaymentId && (

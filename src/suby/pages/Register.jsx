@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Loader2, ArrowLeft, Check, ShieldAlert } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Eye, EyeOff, Loader2, ArrowLeft, Check, ShieldAlert, Info } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { extractErrorMessage } from '../../api/adapters';
@@ -19,8 +19,12 @@ const INPUT_BASE =
 
 const Register = () => {
   const navigate = useNavigate();
-  const { register } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { register, user, role: authRole, isAuthenticated, isVendor, logout } = useAuth();
   const toast = useToast();
+
+  // Strict allowlist: only 'vendor' pre-selects restaurant owner mode; never 'admin'.
+  const requestedRole = searchParams.get('role') === 'vendor' ? 'vendor' : 'user';
 
   // Capture mount timestamp for anti-bot formTs verification
   const formTsRef = useRef(Date.now());
@@ -32,8 +36,14 @@ const Register = () => {
     username: '',
     email: '',
     password: '',
+    role: requestedRole,
     hp: '',
   });
+
+  // Keep existing radio switch in sync when navigating between /register and /register?role=vendor
+  useEffect(() => {
+    setFormData((prev) => (prev.role === requestedRole ? prev : { ...prev, role: requestedRole }));
+  }, [requestedRole]);
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -123,7 +133,17 @@ const Register = () => {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+    const nextValue = name === 'role' ? (value === 'vendor' ? 'vendor' : 'user') : value;
+    setFormData((prev) => ({ ...prev, [name]: nextValue }));
+    if (name === 'role') {
+      const nextParams = new URLSearchParams(searchParams);
+      if (nextValue === 'vendor') {
+        nextParams.set('role', 'vendor');
+      } else {
+        nextParams.delete('role');
+      }
+      setSearchParams(nextParams, { replace: true });
+    }
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: '' }));
     }
@@ -144,13 +164,14 @@ const Register = () => {
         username: formData.username,
         email: formData.email,
         password: formData.password,
+        role: formData.role,
         hp: formData.hp,
         formTs: formTsRef.current,
         ...(turnstileSiteKey && turnstileToken ? { turnstileToken } : {}),
       });
       toast.success(result.message || 'Account created');
       if (result.token && result.user) {
-        navigate('/dashboard', { replace: true });
+        navigate(result.user.role === 'vendor' ? '/vendor' : '/dashboard', { replace: true });
       } else {
         navigate('/login', { replace: true });
       }
@@ -205,8 +226,47 @@ const Register = () => {
             Create your account
           </h1>
           <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">
-            Save your delivery address, place orders, and follow live order updates.
+            {formData.role === 'vendor'
+              ? 'Register a restaurant owner account to list your kitchen and manage orders.'
+              : 'Save your delivery address, place orders, and follow live order updates.'}
           </p>
+
+          {isAuthenticated && authRole === 'user' && formData.role === 'vendor' && (
+            <div
+              role="status"
+              className="mt-5 flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800/80 dark:bg-amber-950/40 dark:text-amber-200"
+            >
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
+              <div className="min-w-0 space-y-2">
+                <p>
+                  You&apos;re currently signed in as a customer (<strong className="break-all font-bold">{user?.email}</strong>).
+                  Your existing account will not be converted. Sign out to register a separate restaurant owner account, or use a different email below.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => logout('/register?role=vendor')}
+                  className="inline-flex min-h-[44px] items-center rounded-lg border border-amber-700/40 bg-white px-3 py-2 text-xs font-bold text-amber-900 active:scale-95 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-stone-900 dark:text-amber-200 dark:hover:bg-amber-900/40 motion-safe:transition-all motion-reduce:transform-none motion-reduce:transition-none"
+                >
+                  Sign out &amp; continue
+                </button>
+              </div>
+            </div>
+          )}
+
+          {isAuthenticated && isVendor && (
+            <div
+              role="status"
+              className="mt-5 flex flex-col gap-2 rounded-lg border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-800 sm:flex-row sm:items-center sm:justify-between dark:border-stone-700 dark:bg-stone-800/60 dark:text-stone-200"
+            >
+              <span>You&apos;re already signed in as a restaurant owner.</span>
+              <Link
+                to="/vendor"
+                className="inline-flex min-h-[44px] shrink-0 items-center font-bold text-orange-700 hover:underline dark:text-orange-400"
+              >
+                Go to Restaurant Dashboard
+              </Link>
+            </div>
+          )}
 
           {(serverError || isCoolingDown) && (
             <div
@@ -244,6 +304,49 @@ const Register = () => {
               />
             </div>
 
+            <fieldset className="space-y-1.5">
+              <legend className="text-sm font-bold text-stone-800 dark:text-stone-200">
+                Account type
+              </legend>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <label
+                  className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-bold active:scale-[0.98] motion-safe:transition-all motion-reduce:transform-none motion-reduce:transition-none ${
+                    formData.role === 'user'
+                      ? 'border-orange-700 bg-orange-50 text-orange-800 dark:border-orange-400 dark:bg-orange-950/50 dark:text-orange-300'
+                      : 'border-stone-300 bg-stone-50 text-stone-700 hover:border-stone-400 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-300 dark:hover:border-stone-600'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="role"
+                    value="user"
+                    checked={formData.role === 'user'}
+                    onChange={handleChange}
+                    className="h-4 w-4 accent-orange-700 dark:accent-orange-400"
+                  />
+                  <span>I&apos;m ordering food</span>
+                </label>
+
+                <label
+                  className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-bold active:scale-[0.98] motion-safe:transition-all motion-reduce:transform-none motion-reduce:transition-none ${
+                    formData.role === 'vendor'
+                      ? 'border-orange-700 bg-orange-50 text-orange-800 dark:border-orange-400 dark:bg-orange-950/50 dark:text-orange-300'
+                      : 'border-stone-300 bg-stone-50 text-stone-700 hover:border-stone-400 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-300 dark:hover:border-stone-600'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="role"
+                    value="vendor"
+                    checked={formData.role === 'vendor'}
+                    onChange={handleChange}
+                    className="h-4 w-4 accent-orange-700 dark:accent-orange-400"
+                  />
+                  <span>I&apos;m a restaurant owner</span>
+                </label>
+              </div>
+            </fieldset>
+
             <div>
               <label
                 htmlFor="register-username"
@@ -268,7 +371,7 @@ const Register = () => {
                 }`}
               />
               {errors.username && (
-                <p id="register-username-error" className="mt-1.5 text-xs font-bold text-red-700 dark:text-red-400">
+                <p id="register-username-error" role="alert" className="mt-1.5 text-xs font-bold text-red-700 dark:text-red-400">
                   {errors.username}
                 </p>
               )}
@@ -298,7 +401,7 @@ const Register = () => {
                 }`}
               />
               {errors.email && (
-                <p id="register-email-error" className="mt-1.5 text-xs font-bold text-red-700 dark:text-red-400">
+                <p id="register-email-error" role="alert" className="mt-1.5 text-xs font-bold text-red-700 dark:text-red-400">
                   {errors.email}
                 </p>
               )}
@@ -342,7 +445,7 @@ const Register = () => {
                 </button>
               </div>
               {errors.password && (
-                <p id="register-password-error" className="mt-1.5 text-xs font-bold text-red-700 dark:text-red-400">
+                <p id="register-password-error" role="alert" className="mt-1.5 text-xs font-bold text-red-700 dark:text-red-400">
                   {errors.password}
                 </p>
               )}

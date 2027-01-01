@@ -7,10 +7,11 @@ export function scrollToRestaurants() {
   const section = document.getElementById('restaurants');
   if (!section) return false;
 
-  const prefersReduced =
+  const prefersReduced = Boolean(
     typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)')?.matches
+  );
 
   if (typeof section.scrollIntoView === 'function') {
     section.scrollIntoView({

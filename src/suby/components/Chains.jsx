@@ -1,10 +1,12 @@
 import React, { useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { m, useReducedMotion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { useVendors } from '../../context/VendorContext';
 import FoodImage from '../../components/FoodImage';
 
 const Chains = () => {
+  const prefersReducedMotion = useReducedMotion();
   const { vendors, loading, error, isColdStarting, refetch } = useVendors();
   const galleryRef = useRef(null);
 
@@ -37,7 +39,7 @@ const Chains = () => {
             type="button"
             onClick={() => handleScroll('left')}
             aria-label="Scroll restaurants left"
-            className="flex h-11 w-11 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-700 transition-colors hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
+            className="flex h-11 w-11 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-700 active:scale-95 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800 motion-safe:transition-all motion-reduce:transform-none motion-reduce:transition-none"
           >
             <ChevronLeft className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -45,7 +47,7 @@ const Chains = () => {
             type="button"
             onClick={() => handleScroll('right')}
             aria-label="Scroll restaurants right"
-            className="flex h-11 w-11 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-700 transition-colors hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
+            className="flex h-11 w-11 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-700 active:scale-95 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800 motion-safe:transition-all motion-reduce:transform-none motion-reduce:transition-none"
           >
             <ChevronRight className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -101,38 +103,45 @@ const Chains = () => {
           className="no-scrollbar flex gap-4 overflow-x-auto pb-2 sm:gap-6"
         >
           {vendors.slice(0, 10).map((item) => (
-            <Link
+            <m.div
               key={item._id}
-              to={`/products/${encodeURIComponent(item._id)}/${encodeURIComponent(item.firmName)}`}
-              className="group w-64 shrink-0 overflow-hidden rounded-xl border border-stone-200 bg-white transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm sm:w-72 dark:border-stone-700 dark:bg-stone-900"
+              whileHover={prefersReducedMotion ? undefined : { y: -2 }}
+              whileTap={prefersReducedMotion ? undefined : { scale: 0.975 }}
+              transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+              className="w-64 shrink-0 sm:w-72"
             >
-              <div className="relative h-44 w-full overflow-hidden bg-stone-100 dark:bg-stone-800">
-                <FoodImage
-                  src={item.image}
-                  alt={item.firmName}
-                  fallbackTitle={item.firmName}
-                  variant="card"
-                  width={400}
-                  height={300}
-                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                />
-                {item.offer && (
-                  <div className="absolute inset-x-0 bottom-0 bg-stone-950/75 px-3.5 py-2">
-                    <span className="text-sm font-bold tracking-tight text-white">
-                      {item.offer}
-                    </span>
-                  </div>
-                )}
-              </div>
-              <div className="p-4">
-                <h3 className="truncate text-base font-bold text-stone-900 dark:text-stone-100">
-                  {item.firmName}
-                </h3>
-                <p className="mt-1 truncate text-xs text-stone-600 dark:text-stone-400">
-                  {[item.region.join(', '), item.area].filter(Boolean).join(' · ') || 'Local kitchen'}
-                </p>
-              </div>
-            </Link>
+              <Link
+                to={`/products/${encodeURIComponent(item._id)}/${encodeURIComponent(item.firmName)}`}
+                className="group block h-full overflow-hidden rounded-xl border border-stone-200 bg-white active:bg-stone-50 hover:border-orange-300 hover:shadow-sm dark:border-stone-700 dark:bg-stone-900 dark:hover:border-orange-700/70 dark:active:bg-stone-800/80 motion-safe:transition-[background-color,border-color,box-shadow] motion-safe:duration-200 motion-reduce:transition-none"
+              >
+                <div className="relative h-44 w-full overflow-hidden bg-stone-100 dark:bg-stone-800">
+                  <FoodImage
+                    src={item.image}
+                    alt={item.firmName}
+                    fallbackTitle={item.firmName}
+                    variant="card"
+                    width={400}
+                    height={300}
+                    className="h-full w-full object-cover group-hover:scale-105 motion-safe:transition-transform motion-safe:duration-300 motion-reduce:transform-none motion-reduce:transition-none"
+                  />
+                  {item.offer && (
+                    <div className="absolute inset-x-0 bottom-0 bg-stone-950/75 px-3.5 py-2">
+                      <span className="text-sm font-bold tracking-tight text-white">
+                        {item.offer}
+                      </span>
+                    </div>
+                  )}
+                </div>
+                <div className="p-4">
+                  <h3 className="truncate text-base font-bold text-stone-900 dark:text-stone-100">
+                    {item.firmName}
+                  </h3>
+                  <p className="mt-1 truncate text-xs text-stone-600 dark:text-stone-400">
+                    {[item.region.join(', '), item.area].filter(Boolean).join(' · ') || 'Local kitchen'}
+                  </p>
+                </div>
+              </Link>
+            </m.div>
           ))}
         </div>
       )}

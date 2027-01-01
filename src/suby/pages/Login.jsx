@@ -26,8 +26,6 @@ const Login = () => {
 
   const { secondsLeft, isCoolingDown, startCountdown } = useRetryCountdown();
 
-  const redirectTo = location.state?.from?.pathname || '/dashboard';
-
   const validate = () => {
     const nextErrors = {};
     if (!formData.email.trim()) {
@@ -63,7 +61,16 @@ const Login = () => {
     try {
       const { user } = await login(formData);
       toast.success(`Welcome back, ${user.username || 'friend'}!`);
-      navigate(redirectTo, { replace: true });
+      const fromPath = location.state?.from?.pathname || '';
+      if (user.role === 'vendor') {
+        const nextPath = fromPath.startsWith('/vendor') ? fromPath : '/vendor';
+        navigate(nextPath, { replace: true });
+      } else if (user.role === 'admin') {
+        navigate('/', { replace: true });
+      } else {
+        const nextPath = fromPath && !fromPath.startsWith('/vendor') ? fromPath : '/dashboard';
+        navigate(nextPath, { replace: true });
+      }
     } catch (err) {
       const retrySeconds = extractRetryAfterSeconds(err);
       if (retrySeconds > 0) {
@@ -143,7 +150,7 @@ const Login = () => {
                 }`}
               />
               {errors.email && (
-                <p id="login-email-error" className="mt-1.5 text-xs font-bold text-red-700 dark:text-red-400">
+                <p id="login-email-error" role="alert" className="mt-1.5 text-xs font-bold text-red-700 dark:text-red-400">
                   {errors.email}
                 </p>
               )}
@@ -183,7 +190,7 @@ const Login = () => {
                 </button>
               </div>
               {errors.password && (
-                <p id="login-password-error" className="mt-1.5 text-xs font-bold text-red-700 dark:text-red-400">
+                <p id="login-password-error" role="alert" className="mt-1.5 text-xs font-bold text-red-700 dark:text-red-400">
                   {errors.password}
                 </p>
               )}

@@ -25,6 +25,7 @@ export function isRealtimeEligibleRoute(pathname = '') {
   if (pathname === '/checkout') return true;
   if (pathname === '/orders' || pathname.startsWith('/orders/')) return true;
   if (pathname.startsWith('/order-success/')) return true;
+  if (pathname === '/vendor' || pathname.startsWith('/vendor/')) return true;
   return false;
 }
 
@@ -143,6 +144,14 @@ async function connectSocket() {
       socket.on('order:updated', (payload) => {
         emitEvent('order:updated', payload || {});
       });
+
+      socket.on('order:new', (payload) => {
+        emitEvent('order:new', payload || {});
+      });
+
+      socket.on('stats:changed', (payload) => {
+        emitEvent('stats:changed', payload || {});
+      });
     } catch {
       poller.setSocketConnected(false);
     } finally {
@@ -218,7 +227,7 @@ export const socketClient = {
   },
 
   /**
-   * Subscribes to 'catalog:changed', 'order:updated', or 'reconnected'.
+   * Subscribes to 'catalog:changed', 'order:updated', 'order:new', 'stats:changed', or 'reconnected'.
    * Returns an unsubscribe function.
    */
   subscribe(eventName, handler) {

@@ -5,14 +5,29 @@ import apiClient, {
   getStoredToken,
   setStoredToken,
 } from '../api/client';
-import { cachedGet, clearDataCache, invalidateCache } from '../api/dataCache';
+import { cachedGet, clearDataCache } from '../api/dataCache';
 import { ENDPOINTS } from '../api/endpoints';
 import { unwrapApiResponse, extractErrorMessage } from '../api/adapters';
 import { poller } from '../realtime/poller';
 import { socketClient } from '../realtime/socketClient';
+import { clearPendingPaymentContext } from '../utils/paymentRecovery';
 import { useToast } from './ToastContext';
 
 const AuthContext = createContext(null);
+
+export function normalizeRole(rawRole) {
+  const value = String(rawRole || '').trim().toLowerCase();
+  if (value === 'vendor' || value === 'admin') return value;
+  return 'user';
+}
+
+function withNormalizedRole(rawUser) {
+  if (!rawUser || typeof rawUser !== 'object') return rawUser;
+  return {
+    ...rawUser,
+    role: normalizeRole(rawUser.role),
+  };
+}
 
 function readStoredUser() {
   try {
@@ -21,7 +36,7 @@ function readStoredUser() {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === 'object' && (parsed.email || parsed.username)) {
-      return parsed;
+      return withNormalizedRole(parsed);
     }
     return null;
   } catch {
@@ -60,6 +75,7 @@ export function AuthProvider({ children }) {
   const clearSession = useCallback(() => {
     setStoredToken('');
     writeStoredUser(null);
+    clearPendingPaymentContext();
     setToken('');
     setUser(null);
     clearDataCache();
@@ -76,14 +92,15 @@ export function AuthProvider({ children }) {
     }
 
     try {
-      const responseData = await cachedGet(ENDPOINTS.AUTH.ME);
+      const responseData = await cachedGet(ENDPOINTS.AUTH.ME, { force: true });
       const data = unwrapApiResponse(responseData);
       const fetchedUser = data.user || (data.email ? data : null);
       if (fetchedUser) {
-        writeStoredUser(fetchedUser);
-        setUser(fetchedUser);
+        const normalizedUser = withNormalizedRole(fetchedUser);
+        writeStoredUser(normalizedUser);
+        setUser(normalizedUser);
         setToken(existingToken);
-        return fetchedUser;
+        return normalizedUser;
       }
       return null;
     } catch (error) {
@@ -126,44 +143,71 @@ export function AuthProvider({ children }) {
     });
     const data = unwrapApiResponse(response.data);
     const nextToken = data.token || response.data?.token;
-    const nextUser =
+    const rawUser =
       data.user ||
       (data.username
-        ? { id: data.id || data._id, username: data.username, email: email.trim(), role: data.role || 'customer' }
+        ? { id: data.id || data._id, username: data.username, email: email.trim(), role: data.role || 'user' }
         : null);
+    const hasExplicitRole =
+      typeof rawUser?.role === 'string' && rawUser.role.trim().length > 0;
+    let resolvedUser = rawUser ? withNormalizedRole(rawUser) : null;
 
-    if (!nextToken || !nextUser) {
+    if (!nextToken || !resolvedUser) {
       throw new Error(response.data?.message || 'Unexpected login response from server.');
     }
 
-    invalidateCache(ENDPOINTS.AUTH.ME);
-    invalidateCache(ENDPOINTS.ORDERS.MY_ORDERS);
+    clearDataCache();
+    clearPendingPaymentContext();
     setStoredToken(nextToken);
-    writeStoredUser(nextUser);
+
+    // If the login response omits user.role, verify the authoritative role via /api/auth/me.
+    // Fails closed: if verification fails with network/5xx, keep normalized default 'user'.
+    if (!hasExplicitRole) {
+      try {
+        const meResponse = await cachedGet(ENDPOINTS.AUTH.ME, { force: true });
+        const meData = unwrapApiResponse(meResponse);
+        const meUser = meData.user || (meData.email ? meData : null);
+        if (meUser) {
+          resolvedUser = withNormalizedRole(meUser);
+        }
+      } catch (meError) {
+        const status = meError?.response?.status;
+        if (status === 401 || status === 403) {
+          clearSession();
+          throw meError;
+        }
+      }
+    }
+
+    writeStoredUser(resolvedUser);
     setToken(nextToken);
-    setUser(nextUser);
-    return { token: nextToken, user: nextUser };
-  }, []);
+    setUser(resolvedUser);
+    return { token: nextToken, user: resolvedUser };
+  }, [clearSession]);
 
   const register = useCallback(
-    async ({ username, email, password, hp = '', formTs, turnstileToken }) => {
+    async ({ username, email, password, role, hp = '', formTs, turnstileToken }) => {
       const payload = {
         username: username.trim(),
         email: email.trim(),
         password,
         hp: String(hp ?? ''),
         formTs: Number.isFinite(Number(formTs)) ? Number(formTs) : Date.now(),
+        ...(role === 'vendor' ? { role: 'vendor' } : {}),
         ...(turnstileToken ? { turnstileToken } : {}),
       };
 
       const response = await apiClient.post(ENDPOINTS.AUTH.REGISTER, payload);
       const data = unwrapApiResponse(response.data);
       const nextToken = data.token || response.data?.token;
-      const nextUser = data.user || null;
+      const rawUser = data.user || null;
+      const nextUser = rawUser
+        ? withNormalizedRole({ ...rawUser, role: rawUser.role || (role === 'vendor' ? 'vendor' : 'user') })
+        : null;
 
       if (nextToken && nextUser) {
-        invalidateCache(ENDPOINTS.AUTH.ME);
-        invalidateCache(ENDPOINTS.ORDERS.MY_ORDERS);
+        clearDataCache();
+        clearPendingPaymentContext();
         setStoredToken(nextToken);
         writeStoredUser(nextUser);
         setToken(nextToken);
@@ -238,10 +282,15 @@ export function AuthProvider({ children }) {
     [clearSession, navigate, toast]
   );
 
+  const role = token && user ? normalizeRole(user.role) : null;
+  const isVendor = Boolean(token && user && role === 'vendor');
+
   const value = useMemo(
     () => ({
       user,
       token,
+      role,
+      isVendor,
       isAuthenticated: Boolean(token && user),
       authLoading,
       login,
@@ -256,6 +305,8 @@ export function AuthProvider({ children }) {
     [
       user,
       token,
+      role,
+      isVendor,
       authLoading,
       login,
       register,

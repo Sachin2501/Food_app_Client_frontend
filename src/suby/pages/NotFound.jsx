@@ -15,7 +15,7 @@ const NotFound = () => {
             <UtensilsCrossed className="h-7 w-7" aria-hidden="true" />
           </div>
           <p className="mt-6 text-sm font-bold tabular-nums text-orange-700 dark:text-orange-400">
-            404 · Page not found
+            Error 404
           </p>
           <h1 className="mt-2 font-[var(--font-display)] text-3xl font-bold text-stone-900 dark:text-stone-100">
             Page not found
