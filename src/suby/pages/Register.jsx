@@ -8,11 +8,39 @@ import {
   evaluatePasswordStrength,
   extractRetryAfterSeconds,
   MIN_PASSWORD_LENGTH,
+  sanitizeText,
 } from '../../utils/security';
 import { getTurnstileSiteKey, loadTurnstileScript } from '../../utils/turnstile';
 import { useRetryCountdown } from '../../hooks/useRetryCountdown';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const DUPLICATE_EMAIL_MESSAGE = 'An account with this email already exists. Please log in.';
+
+function extractValidationErrorMessage(err, fallback) {
+  const responseData = err?.response?.data;
+  if (responseData && typeof responseData === 'object') {
+    if (Array.isArray(responseData.errors) && responseData.errors.length > 0) {
+      const first = responseData.errors[0];
+      if (typeof first === 'string' && first.trim()) {
+        return sanitizeText(first, fallback);
+      }
+      if (first && typeof first === 'object') {
+        const msg = first.msg || first.message || '';
+        if (typeof msg === 'string' && msg.trim()) {
+          return sanitizeText(msg, fallback);
+        }
+      }
+    } else if (responseData.errors && typeof responseData.errors === 'object') {
+      const firstValue = Object.values(responseData.errors).find(
+        (val) => typeof val === 'string' && val.trim()
+      );
+      if (firstValue) {
+        return sanitizeText(firstValue, fallback);
+      }
+    }
+  }
+  return extractErrorMessage(err, fallback);
+}
 
 const INPUT_BASE =
   'min-h-[44px] w-full rounded-lg border bg-stone-50 px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-500 caret-orange-700 transition-colors focus:bg-stone-100 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-400 dark:caret-orange-400 dark:focus:bg-stone-800';
@@ -20,7 +48,16 @@ const INPUT_BASE =
 const Register = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { register, user, role: authRole, isAuthenticated, isVendor, logout } = useAuth();
+  const {
+    register,
+    becomeVendor,
+    refreshUser,
+    user,
+    role: authRole,
+    isAuthenticated,
+    isVendor,
+    logout,
+  } = useAuth();
   const toast = useToast();
 
   // Strict allowlist: only 'vendor' pre-selects restaurant owner mode; never 'admin'.
@@ -28,6 +65,7 @@ const Register = () => {
 
   // Capture mount timestamp for anti-bot formTs verification
   const formTsRef = useRef(Date.now());
+  const onboardingLockRef = useRef(false);
   const turnstileContainerRef = useRef(null);
   const turnstileWidgetIdRef = useRef(null);
   const turnstileSiteKey = getTurnstileSiteKey();
@@ -46,12 +84,18 @@ const Register = () => {
   }, [requestedRole]);
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
+  const [isDuplicateEmail, setIsDuplicateEmail] = useState(false);
+  const [onboardingSubmitting, setOnboardingSubmitting] = useState(false);
+  const [onboardingError, setOnboardingError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState('');
   const [turnstileError, setTurnstileError] = useState('');
 
   const { secondsLeft, isCoolingDown, startCountdown } = useRetryCountdown();
+
+  const isCustomerVendorOnboarding = isAuthenticated && authRole === 'user' && formData.role === 'vendor';
+  const showPublicForm = !isCustomerVendorOnboarding && !(isAuthenticated && isVendor);
 
   const passwordAssessment = useMemo(
     () => evaluatePasswordStrength(formData.password),
@@ -149,6 +193,54 @@ const Register = () => {
     }
     if (serverError && !isCoolingDown) {
       setServerError('');
+      setIsDuplicateEmail(false);
+    }
+    if (onboardingError) {
+      setOnboardingError('');
+    }
+  };
+
+  const handleBecomeVendor = async () => {
+    if (onboardingLockRef.current || onboardingSubmitting) return;
+    if (!isAuthenticated || authRole !== 'user') return;
+
+    onboardingLockRef.current = true;
+    setOnboardingSubmitting(true);
+    setOnboardingError('');
+
+    try {
+      const result = await becomeVendor();
+      toast.success(
+        result.message ||
+          'Restaurant owner access enabled! Complete your restaurant profile to await admin approval.'
+      );
+      navigate('/vendor', { replace: true });
+    } catch (err) {
+      const status = err?.response?.status;
+      if (status === 401) {
+        // Global interceptor already triggers auth:expired -> /login with toast
+        setOnboardingError('Your session expired. Please sign in again.');
+        return;
+      }
+
+      if (status === 409) {
+        const refreshed = await refreshUser();
+        if (refreshed?.role === 'vendor') {
+          toast.info('Your account is already a restaurant owner.');
+          navigate('/vendor', { replace: true });
+          return;
+        }
+      }
+
+      const message = extractValidationErrorMessage(
+        err,
+        'Could not upgrade your account right now. Please try again.'
+      );
+      setOnboardingError(message);
+      toast.error(message);
+    } finally {
+      onboardingLockRef.current = false;
+      setOnboardingSubmitting(false);
     }
   };
 
@@ -159,6 +251,7 @@ const Register = () => {
 
     setSubmitting(true);
     setServerError('');
+    setIsDuplicateEmail(false);
     try {
       const result = await register({
         username: formData.username,
@@ -191,11 +284,18 @@ const Register = () => {
         }
       }
 
+      if (err?.response?.status === 409) {
+        setIsDuplicateEmail(true);
+        setServerError(DUPLICATE_EMAIL_MESSAGE);
+        toast.error(DUPLICATE_EMAIL_MESSAGE);
+        return;
+      }
+
       const fallbackMessage =
         retrySeconds > 0
           ? 'Too many attempts. Please wait before trying again.'
           : 'Could not complete registration. Please check your details and try again.';
-      const message = extractErrorMessage(err, fallbackMessage);
+      const message = extractValidationErrorMessage(err, fallbackMessage);
       setServerError(message);
       toast.error(message);
     } finally {
@@ -223,31 +323,67 @@ const Register = () => {
 
         <div className="rounded-xl border border-stone-200 bg-white p-6 sm:p-8 dark:border-stone-800 dark:bg-stone-900">
           <h1 className="font-[var(--font-display)] text-2xl font-bold text-stone-900 dark:text-stone-100">
-            Create your account
+            {isCustomerVendorOnboarding ? 'Become a restaurant owner' : 'Create your account'}
           </h1>
           <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">
-            {formData.role === 'vendor'
-              ? 'Register a restaurant owner account to list your kitchen and manage orders.'
-              : 'Save your delivery address, place orders, and follow live order updates.'}
+            {isCustomerVendorOnboarding
+              ? 'Upgrade your existing account to list your kitchen and manage orders while continuing to order food.'
+              : formData.role === 'vendor'
+                ? 'Register a restaurant owner account to list your kitchen and manage orders.'
+                : 'Save your delivery address, place orders, and follow live order updates.'}
           </p>
 
-          {isAuthenticated && authRole === 'user' && formData.role === 'vendor' && (
-            <div
-              role="status"
-              className="mt-5 flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800/80 dark:bg-amber-950/40 dark:text-amber-200"
-            >
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
-              <div className="min-w-0 space-y-2">
-                <p>
-                  You&apos;re currently signed in as a customer (<strong className="break-all font-bold">{user?.email}</strong>).
-                  Your existing account will not be converted. Sign out to register a separate restaurant owner account, or use a different email below.
-                </p>
+          {isCustomerVendorOnboarding && (
+            <div className="mt-5 space-y-4">
+              <div
+                role="status"
+                className="flex items-start gap-2.5 rounded-lg border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-stone-800 dark:border-orange-900/70 dark:bg-orange-950/30 dark:text-stone-200"
+              >
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-orange-700 dark:text-orange-400" aria-hidden="true" />
+                <div className="min-w-0 space-y-1.5">
+                  <p>
+                    Signed in as <strong className="break-all font-bold">{user?.email}</strong>.
+                    We&apos;ll reuse this same account so you can keep ordering food and also access the Restaurant Dashboard.
+                  </p>
+                  <p className="text-xs text-stone-600 dark:text-stone-300">
+                    After upgrading, you&apos;ll submit your restaurant profile. Your restaurant will stay pending until an admin approves it.
+                  </p>
+                </div>
+              </div>
+
+              {onboardingError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/60 dark:text-red-200"
+                >
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <p>{onboardingError}</p>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={handleBecomeVendor}
+                disabled={onboardingSubmitting}
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-orange-700 px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-orange-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-orange-600 dark:hover:bg-orange-500"
+              >
+                {onboardingSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                {onboardingSubmitting ? 'Enabling restaurant access...' : 'Upgrade account to Restaurant Owner'}
+              </button>
+
+              <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center sm:justify-between">
+                <Link
+                  to="/dashboard"
+                  className="inline-flex min-h-[44px] items-center justify-center text-sm font-bold text-stone-700 hover:text-orange-700 dark:text-stone-300 dark:hover:text-orange-400"
+                >
+                  Back to customer dashboard
+                </Link>
                 <button
                   type="button"
                   onClick={() => logout('/register?role=vendor')}
-                  className="inline-flex min-h-[44px] items-center rounded-lg border border-amber-700/40 bg-white px-3 py-2 text-xs font-bold text-amber-900 active:scale-95 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-stone-900 dark:text-amber-200 dark:hover:bg-amber-900/40 motion-safe:transition-all motion-reduce:transform-none motion-reduce:transition-none"
+                  className="inline-flex min-h-[44px] items-center justify-center text-xs font-bold text-stone-600 hover:text-stone-900 hover:underline dark:text-stone-400 dark:hover:text-stone-100"
                 >
-                  Sign out &amp; continue
+                  Sign out to use a different account
                 </button>
               </div>
             </div>
@@ -256,28 +392,48 @@ const Register = () => {
           {isAuthenticated && isVendor && (
             <div
               role="status"
-              className="mt-5 flex flex-col gap-2 rounded-lg border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-800 sm:flex-row sm:items-center sm:justify-between dark:border-stone-700 dark:bg-stone-800/60 dark:text-stone-200"
+              className="mt-5 space-y-3 rounded-lg border border-stone-200 bg-stone-50 px-4 py-4 text-sm text-stone-800 dark:border-stone-700 dark:bg-stone-800/60 dark:text-stone-200"
             >
-              <span>You&apos;re already signed in as a restaurant owner.</span>
-              <Link
-                to="/vendor"
-                className="inline-flex min-h-[44px] shrink-0 items-center font-bold text-orange-700 hover:underline dark:text-orange-400"
-              >
-                Go to Restaurant Dashboard
-              </Link>
+              <p>
+                You&apos;re already signed in as a restaurant owner (<strong className="break-all font-bold">{user?.email}</strong>).
+                You can manage your kitchen from the Restaurant Dashboard or continue ordering from the main site.
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link
+                  to="/vendor"
+                  className="inline-flex min-h-[44px] items-center rounded-lg bg-orange-700 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-orange-800 dark:bg-orange-600 dark:hover:bg-orange-500"
+                >
+                  Go to Restaurant Dashboard
+                </Link>
+                <Link
+                  to="/dashboard"
+                  className="inline-flex min-h-[44px] items-center rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-bold text-stone-800 transition-colors hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-900 dark:text-stone-100 dark:hover:bg-stone-800"
+                >
+                  Customer Dashboard
+                </Link>
+              </div>
             </div>
           )}
 
-          {(serverError || isCoolingDown) && (
+          {showPublicForm && (serverError || isCoolingDown) && (
             <div
               role="alert"
               className="mt-5 flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/60 dark:text-red-200"
             >
               <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <div>
+              <div className="min-w-0 flex-1 space-y-2">
                 <p>{serverError || 'Too many attempts. Please wait before trying again.'}</p>
+                {isDuplicateEmail && (
+                  <Link
+                    to="/login"
+                    state={formData.email.trim() ? { email: formData.email.trim() } : undefined}
+                    className="inline-flex min-h-[44px] items-center rounded-lg bg-orange-700 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-orange-800 dark:bg-orange-600 dark:hover:bg-orange-500"
+                  >
+                    Log in with this email
+                  </Link>
+                )}
                 {isCoolingDown && (
-                  <p className="mt-1 text-xs font-bold tabular-nums">
+                  <p className="text-xs font-bold tabular-nums">
                     Please wait {secondsLeft}s before trying again.
                   </p>
                 )}
@@ -285,6 +441,7 @@ const Register = () => {
             </div>
           )}
 
+          {showPublicForm && (
           <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
             {/* Hidden honeypot field for automated bot detection */}
             <div
@@ -535,16 +692,20 @@ const Register = () => {
                   : 'Create account'}
             </button>
           </form>
+          )}
 
+          {showPublicForm && (
           <p className="mt-6 text-center text-sm text-stone-600 dark:text-stone-400">
             Already have an account?{' '}
             <Link
               to="/login"
+              state={formData.email.trim() ? { email: formData.email.trim() } : undefined}
               className="inline-flex min-h-[44px] items-center font-bold text-orange-700 hover:underline dark:text-orange-400"
             >
               Sign in
             </Link>
           </p>
+          )}
         </div>
       </div>
     </div>

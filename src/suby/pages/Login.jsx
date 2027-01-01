@@ -18,7 +18,12 @@ const Login = () => {
   const { login } = useAuth();
   const toast = useToast();
 
-  const [formData, setFormData] = useState({ email: '', password: '' });
+  const prefilledEmail =
+    typeof location.state?.email === 'string'
+      ? location.state.email.trim().slice(0, 254)
+      : '';
+
+  const [formData, setFormData] = useState({ email: prefilledEmail, password: '' });
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [showPassword, setShowPassword] = useState(false);

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { LogOut, ShoppingBag, UtensilsCrossed, Mail, User as UserIcon, ClipboardList, KeyRound } from 'lucide-react';
+import { LogOut, ShoppingBag, UtensilsCrossed, Mail, User as UserIcon, ClipboardList, KeyRound, Store } from 'lucide-react';
 import TopBar from '../components/TopBar';
 import Footer from '../../components/Footer';
 import PageTransition from '../../components/PageTransition';
@@ -8,7 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 
 const Dashboard = () => {
-  const { user, logout } = useAuth();
+  const { user, role, isVendor, logout } = useAuth();
   const { itemCount, openDrawer } = useCart();
 
   return (
@@ -21,7 +21,7 @@ const Dashboard = () => {
             <div className="flex flex-col justify-between gap-4 border-b border-stone-200 pb-6 sm:flex-row sm:items-center dark:border-stone-800">
               <div>
                 <p className="text-xs font-bold text-orange-700 dark:text-orange-400">
-                  Customer Account
+                  {isVendor ? 'Customer & Restaurant Account' : 'Customer Account'}
                 </p>
                 <h1 className="mt-1 font-[var(--font-display)] text-2xl font-bold text-stone-900 sm:text-3xl dark:text-stone-100">
                   Hello, {user?.username || 'there'}
@@ -90,6 +90,23 @@ const Dashboard = () => {
                 <KeyRound className="h-4 w-4" aria-hidden="true" />
                 Change password
               </Link>
+              {isVendor ? (
+                <Link
+                  to="/vendor"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-orange-200 bg-orange-50 px-5 py-2.5 text-sm font-bold text-orange-800 active:scale-95 hover:bg-orange-100 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-300 dark:hover:bg-orange-950/60 motion-safe:transition-all motion-reduce:transform-none motion-reduce:transition-none"
+                >
+                  <Store className="h-4 w-4" aria-hidden="true" />
+                  Restaurant Dashboard
+                </Link>
+              ) : role === 'user' ? (
+                <Link
+                  to="/register?role=vendor"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-stone-200 bg-white px-5 py-2.5 text-sm font-bold text-stone-800 active:scale-95 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:hover:bg-stone-700 motion-safe:transition-all motion-reduce:transform-none motion-reduce:transition-none"
+                >
+                  <Store className="h-4 w-4" aria-hidden="true" />
+                  Become a restaurant owner
+                </Link>
+              ) : null}
             </div>
           </div>
         </main>

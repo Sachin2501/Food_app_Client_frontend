@@ -7,7 +7,7 @@ CraveLocal is the customer-facing web application and integrated Restaurant Owne
 ## Technology Stack
 
 - **UI & Routing:** React 18, React Router v6, Tailwind CSS v4, Framer Motion, Lucide React
-- **Build & Tooling:** Vite 6, ESLint 8, Vitest 3, React Testing Library, jsdom
+- **Build & Tooling:** Vite 6, ESLint 8
 - **Networking & Realtime:** Axios (with cold-start GET retries and ETag caching), Socket.IO client
 - **Integrations:** Razorpay Checkout SDK (lazy-loaded), Cloudflare Turnstile (optional, lazy-loaded), Cloudinary URL transforms (`f_auto,q_auto`)
 
@@ -173,7 +173,7 @@ npm run build         # Production Vite bundle into dist/
 npm run preview       # Preview the production bundle locally on port 3000
 ```
 
-> The `src/test/` directory was removed during repository cleanup. The `npm test` (`vitest run`) script and test devDependencies remain unchanged in `package.json`, so running `npm test` currently finds no test files.
+> Test files, test scripts, and testing-only devDependencies have been removed from the repository.
 
 ## Production Configuration
 

@@ -223,6 +223,91 @@ export function AuthProvider({ children }) {
     []
   );
 
+  const becomeVendor = useCallback(async () => {
+    const existingToken = getStoredToken();
+    if (!existingToken || !user) {
+      throw new Error('Please sign in with your customer account to continue.');
+    }
+
+    const currentRole = normalizeRole(user.role);
+    if (currentRole === 'vendor') {
+      throw new Error('Your account is already registered as a restaurant owner.');
+    }
+    if (currentRole === 'admin') {
+      throw new Error('Admin accounts cannot switch to a restaurant owner account here.');
+    }
+
+    const response = await apiClient.post(ENDPOINTS.AUTH.BECOME_VENDOR, {});
+    const data = unwrapApiResponse(response.data);
+    const nextToken =
+      typeof data.token === 'string' && data.token.trim()
+        ? data.token.trim()
+        : typeof response.data?.token === 'string' && response.data.token.trim()
+          ? response.data.token.trim()
+          : '';
+
+    let rawUser = null;
+    if (data.user && typeof data.user === 'object') {
+      rawUser = data.user;
+    } else if (data.email || data.username || data.role) {
+      rawUser = {
+        ...user,
+        ...(data.id || data._id ? { id: data.id || data._id } : {}),
+        ...(data.username ? { username: data.username } : {}),
+        ...(data.email ? { email: data.email } : {}),
+        ...(data.role ? { role: data.role } : {}),
+      };
+    }
+
+    const hasExplicitRole =
+      typeof rawUser?.role === 'string' && rawUser.role.trim().length > 0;
+
+    const activeToken = nextToken || existingToken;
+    clearDataCache();
+    if (nextToken) {
+      setStoredToken(nextToken);
+    }
+
+    let resolvedUser = rawUser ? withNormalizedRole(rawUser) : null;
+
+    if (!resolvedUser || !hasExplicitRole) {
+      try {
+        const meResponse = await cachedGet(ENDPOINTS.AUTH.ME, { force: true });
+        const meData = unwrapApiResponse(meResponse);
+        const meUser = meData.user || (meData.email ? meData : null);
+        if (meUser) {
+          resolvedUser = withNormalizedRole(meUser);
+        }
+      } catch (meError) {
+        const status = meError?.response?.status;
+        if (status === 401 || status === 403) {
+          clearSession();
+        }
+        throw meError;
+      }
+    }
+
+    if (!resolvedUser || resolvedUser.role !== 'vendor') {
+      throw new Error(
+        response.data?.message ||
+          'Could not confirm your restaurant owner status. Please refresh or sign in again.'
+      );
+    }
+
+    writeStoredUser(resolvedUser);
+    setToken(activeToken);
+    setUser(resolvedUser);
+
+    return {
+      token: activeToken,
+      user: resolvedUser,
+      restaurant: data.restaurant || null,
+      message:
+        response.data?.message ||
+        'Your account now has restaurant owner access. Complete your restaurant profile to await admin approval.',
+    };
+  }, [user, clearSession]);
+
   const forgotPassword = useCallback(
     async (email, { hp = '', formTs, turnstileToken } = {}) => {
       const payload = {
@@ -295,6 +380,7 @@ export function AuthProvider({ children }) {
       authLoading,
       login,
       register,
+      becomeVendor,
       forgotPassword,
       resetPassword,
       changePassword,
@@ -310,6 +396,7 @@ export function AuthProvider({ children }) {
       authLoading,
       login,
       register,
+      becomeVendor,
       forgotPassword,
       resetPassword,
       changePassword,
